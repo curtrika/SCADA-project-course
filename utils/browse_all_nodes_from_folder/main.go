@@ -1,38 +1,13 @@
-package main
+package browse_all_nodes_from_folder
 
 import (
 	"context"
-	"encoding/csv"
 	"github.com/gopcua/opcua"
 	"github.com/gopcua/opcua/errors"
 	"github.com/gopcua/opcua/id"
 	"github.com/gopcua/opcua/ua"
-	"log"
-	"os"
-	"strconv"
-	clientCloser "utils/close_client"
-	"utils/get_all_folders"
-	clientMaker "utils/make_client"
+	"utils/models"
 )
-
-type NodeDef struct {
-	NodeID      *ua.NodeID
-	NodeClass   ua.NodeClass
-	BrowseName  string
-	Description string
-	AccessLevel ua.AccessLevelType
-	Path        string
-	DataType    string
-	Writable    bool
-	Unit        string
-	Scale       string
-	Min         string
-	Max         string
-}
-
-func (n NodeDef) Records() []string {
-	return []string{n.BrowseName, n.DataType, n.NodeID.String(), n.Unit, n.Scale, n.Min, n.Max, strconv.FormatBool(n.Writable), n.Description}
-}
 
 func join(a, b string) string {
 	if a == "" {
@@ -41,7 +16,7 @@ func join(a, b string) string {
 	return a + "." + b
 }
 
-func browse(ctx context.Context, n *opcua.Node, path string, level int) ([]NodeDef, error) {
+func browse(ctx context.Context, n *opcua.Node, path string, level int) ([]models.NodeDef, error) {
 	if level > 10 {
 		return nil, nil
 	}
@@ -51,7 +26,7 @@ func browse(ctx context.Context, n *opcua.Node, path string, level int) ([]NodeD
 		return nil, err
 	}
 
-	var def = NodeDef{
+	var def = models.NodeDef{
 		NodeID: n.ID,
 	}
 
@@ -123,7 +98,7 @@ func browse(ctx context.Context, n *opcua.Node, path string, level int) ([]NodeD
 
 	def.Path = join(path, def.BrowseName)
 
-	var nodes []NodeDef
+	var nodes []models.NodeDef
 	if def.NodeClass == ua.NodeClassVariable {
 		nodes = append(nodes, def)
 	}
@@ -155,50 +130,19 @@ func browse(ctx context.Context, n *opcua.Node, path string, level int) ([]NodeD
 	return nodes, nil
 }
 
-func BrowseAllNodesFromHandler(client *opcua.Client, nodeID string) {
+func BrowseAllNodesFromHandler(client *opcua.Client, nodeID *ua.NodeID) ([]models.NodeDef, error) {
 
 	ctx := context.Background()
 
-	parseNodeID, err := ua.ParseNodeID(nodeID)
+	parseNodeID, err := ua.ParseNodeID(nodeID.String())
 	if err != nil {
-		log.Fatalf("invalid node parseNodeID: %s", err)
+		return nil, err
 	}
 
 	nodeList, err := browse(ctx, client.Node(parseNodeID), "", 0)
 	if err != nil {
-		log.Fatal(err)
+		return nil, err
 	}
 
-	w := csv.NewWriter(os.Stdout)
-	w.Comma = ';'
-	hdr := []string{"Name", "Type", "Addr", "Unit (SI)", "Scale", "Min", "Max", "Writable", "Description"}
-	err = w.Write(hdr)
-	if err != nil {
-		return
-	}
-	for _, s := range nodeList {
-		err := w.Write(s.Records())
-		if err != nil {
-			return
-		}
-	}
-	w.Flush()
-}
-
-func main() {
-	// Пример использования функции
-	client, err := clientMaker.GetClient("localhost:49875")
-	if err != nil {
-		log.Fatal(err)
-	}
-	needNodeDisplayName := "Для симуляции"
-	nodeID, nodeClass, displayName, err := get_all_folders.GetAllFoldersFromServer(client, needNodeDisplayName)
-	if err != nil {
-		log.Fatal(err)
-	}
-	if err != nil {
-		log.Fatal(err)
-	}
-	log.Printf("NodeID: %v, NodeClass: %v, DisplayName: %s\n", nodeID, nodeClass, displayName)
-	err = clientCloser.CloseClient(client)
+	return nodeList, nil
 }

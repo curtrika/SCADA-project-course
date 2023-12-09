@@ -8,7 +8,7 @@ import (
 	"github.com/gopcua/opcua/ua"
 )
 
-func GetAllFoldersFromServer(client *opcua.Client, displayName string) (*ua.ExpandedNodeID, ua.NodeClass, string, error) {
+func GetAllFoldersFromServer(client *opcua.Client, displayName string) (*ua.ExpandedNodeID, error) {
 	// Создание запроса на чтение всех узлов
 	ctx := context.Background()
 	request := &ua.BrowseRequest{
@@ -28,17 +28,17 @@ func GetAllFoldersFromServer(client *opcua.Client, displayName string) (*ua.Expa
 	response, err := client.Browse(ctx, request)
 	if err != nil {
 		log.Fatal("Ошибка при выполнении запроса на чтение узлов:", err)
-		return nil, 0, "", err
+		return nil, err
 	}
 
-	// Вывод результатов
+	// Поиск нужной папки
 	for _, result := range response.Results {
 		for _, reference := range result.References {
 			if reference.DisplayName.Text == displayName {
-				return reference.NodeID, reference.NodeClass, reference.DisplayName.Text, nil
+				return reference.NodeID, nil
 			}
 		}
 	}
 
-	return nil, 0, "", nil
+	return nil, err
 }
