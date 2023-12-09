@@ -7,6 +7,9 @@ package main
 import (
 	"context"
 	"encoding/csv"
+	//"errors"
+
+	//"errors"
 	"flag"
 	"log"
 	"os"
@@ -60,41 +63,41 @@ func browse(ctx context.Context, n *opcua.Node, path string, level int) ([]NodeD
 		NodeID: n.ID,
 	}
 
-	switch err := attrs[0].Status; err {
-	case ua.StatusOK:
+	switch err := attrs[0].Status; {
+	case errors.Is(err, ua.StatusOK):
 		def.NodeClass = ua.NodeClass(attrs[0].Value.Int())
 	default:
 		return nil, err
 	}
 
-	switch err := attrs[1].Status; err {
-	case ua.StatusOK:
+	switch err := attrs[1].Status; {
+	case errors.Is(err, ua.StatusOK):
 		def.BrowseName = attrs[1].Value.String()
 	default:
 		return nil, err
 	}
 
-	switch err := attrs[2].Status; err {
-	case ua.StatusOK:
+	switch err := attrs[2].Status; {
+	case errors.Is(err, ua.StatusOK):
 		def.Description = attrs[2].Value.String()
-	case ua.StatusBadAttributeIDInvalid:
+	case errors.Is(err, ua.StatusBadAttributeIDInvalid):
 		// ignore
 	default:
 		return nil, err
 	}
 
-	switch err := attrs[3].Status; err {
-	case ua.StatusOK:
+	switch err := attrs[3].Status; {
+	case errors.Is(err, ua.StatusOK):
 		def.AccessLevel = ua.AccessLevelType(attrs[3].Value.Int())
 		def.Writable = def.AccessLevel&ua.AccessLevelTypeCurrentWrite == ua.AccessLevelTypeCurrentWrite
-	case ua.StatusBadAttributeIDInvalid:
+	case errors.Is(err, ua.StatusBadAttributeIDInvalid):
 		// ignore
 	default:
 		return nil, err
 	}
 
-	switch err := attrs[4].Status; err {
-	case ua.StatusOK:
+	switch err := attrs[4].Status; {
+	case errors.Is(err, ua.StatusOK):
 		switch v := attrs[4].Value.NodeID().IntID(); v {
 		case id.DateTime:
 			def.DataType = "time.Time"
@@ -123,7 +126,7 @@ func browse(ctx context.Context, n *opcua.Node, path string, level int) ([]NodeD
 		default:
 			def.DataType = attrs[4].Value.NodeID().String()
 		}
-	case ua.StatusBadAttributeIDInvalid:
+	case errors.Is(err, ua.StatusBadAttributeIDInvalid):
 		// ignore
 	default:
 		return nil, err
@@ -167,7 +170,7 @@ func browse(ctx context.Context, n *opcua.Node, path string, level int) ([]NodeD
 
 func main() {
 	endpoint := flag.String("endpoint", "opc.tcp://localhost:49875", "OPC UA Endpoint URL")
-	nodeID := flag.String("node", "ns=3;s=2C59479BA7Для симуляции_2", "node id for the root node")
+	nodeID := flag.String("node", "ns=0;i=84", "node id for the root node")
 	flag.BoolVar(&debug.Enable, "debug", false, "enable debug logging")
 	flag.Parse()
 	log.SetFlags(0)
@@ -181,7 +184,12 @@ func main() {
 	if err := c.Connect(ctx); err != nil {
 		log.Fatal(err)
 	}
-	defer c.Close(ctx)
+	defer func(c *opcua.Client, ctx context.Context) {
+		err := c.Close(ctx)
+		if err != nil {
+
+		}
+	}(c, ctx)
 
 	id, err := ua.ParseNodeID(*nodeID)
 	if err != nil {
@@ -196,9 +204,15 @@ func main() {
 	w := csv.NewWriter(os.Stdout)
 	w.Comma = ';'
 	hdr := []string{"Name", "Type", "Addr", "Unit (SI)", "Scale", "Min", "Max", "Writable", "Description"}
-	w.Write(hdr)
+	err = w.Write(hdr)
+	if err != nil {
+		return
+	}
 	for _, s := range nodeList {
-		w.Write(s.Records())
+		err := w.Write(s.Records())
+		if err != nil {
+			return
+		}
 	}
 	w.Flush()
 }
