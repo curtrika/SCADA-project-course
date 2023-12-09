@@ -13,6 +13,11 @@ import (
 	"log"
 )
 
+type OpcConfig struct {
+	url string `json:"url"`
+	opc string
+}
+
 func main() {
 	endpoint := flag.String("endpoint", "opc.tcp://localhost:49875", "OPC UA Endpoint URL")
 	flag.BoolVar(&debug.Enable, "debug", false, "enable debug logging")

@@ -2,32 +2,17 @@ package main
 
 import (
 	"context"
-	"flag"
 	"log"
 
 	"github.com/gopcua/opcua"
 	"github.com/gopcua/opcua/ua"
+	clientCloser "utils/close_client"
+	clientMaker "utils/make_client"
 )
 
-func main() {
-	// Создание клиента OPC UA
-	endpoint := flag.String("endpoint", "opc.tcp://localhost:49875", "OPC UA Endpoint URL")
-	ctx := context.Background()
-	c, err := opcua.NewClient(*endpoint)
-	if err != nil {
-		log.Fatal(err)
-	}
-	if err := c.Connect(ctx); err != nil {
-		log.Fatal(err)
-	}
-	defer func(c *opcua.Client, ctx context.Context) {
-		err := c.Close(ctx)
-		if err != nil {
-
-		}
-	}(c, ctx)
-
+func getAllFoldersFromServer(client *opcua.Client, displayName string) (*ua.ExpandedNodeID, ua.NodeClass, string, error) {
 	// Создание запроса на чтение всех узлов
+	ctx := context.Background()
 	request := &ua.BrowseRequest{
 		NodesToBrowse: []*ua.BrowseDescription{
 			{
@@ -42,15 +27,38 @@ func main() {
 	}
 
 	// Выполнение запроса на чтение
-	response, err := c.Browse(context.Background(), request)
+	response, err := client.Browse(ctx, request)
 	if err != nil {
 		log.Fatal("Ошибка при выполнении запроса на чтение узлов:", err)
+		return nil, 0, "", err
 	}
 
 	// Вывод результатов
 	for _, result := range response.Results {
 		for _, reference := range result.References {
-			log.Printf("Узел ID: %v, Тип: %v, Имя: %v", reference.NodeID, reference.NodeClass, reference.DisplayName)
+			if reference.DisplayName.Text == displayName {
+				return reference.NodeID, reference.NodeClass, reference.DisplayName.Text, nil
+			}
 		}
 	}
+
+	return nil, 0, "", nil
+}
+
+func main() {
+	// Пример использования функции
+	client, err := clientMaker.GetClient("localhost:49875")
+	if err != nil {
+		log.Fatal(err)
+	}
+	needNodeDisplayName := "Для симуляции"
+	nodeID, nodeClass, displayName, err := getAllFoldersFromServer(client, needNodeDisplayName)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err != nil {
+		log.Fatal(err)
+	}
+	log.Printf("NodeID: %v, NodeClass: %v, DisplayName: %s\n", nodeID, nodeClass, displayName)
+	err = clientCloser.CloseClient(client)
 }
