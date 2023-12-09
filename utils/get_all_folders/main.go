@@ -1,4 +1,4 @@
-package main
+package get_all_folders
 
 import (
 	"context"
@@ -6,11 +6,9 @@ import (
 
 	"github.com/gopcua/opcua"
 	"github.com/gopcua/opcua/ua"
-	clientCloser "utils/close_client"
-	clientMaker "utils/make_client"
 )
 
-func getAllFoldersFromServer(client *opcua.Client, displayName string) (*ua.ExpandedNodeID, ua.NodeClass, string, error) {
+func GetAllFoldersFromServer(client *opcua.Client, displayName string) (*ua.ExpandedNodeID, ua.NodeClass, string, error) {
 	// Создание запроса на чтение всех узлов
 	ctx := context.Background()
 	request := &ua.BrowseRequest{
@@ -43,22 +41,4 @@ func getAllFoldersFromServer(client *opcua.Client, displayName string) (*ua.Expa
 	}
 
 	return nil, 0, "", nil
-}
-
-func main() {
-	// Пример использования функции
-	client, err := clientMaker.GetClient("localhost:49875")
-	if err != nil {
-		log.Fatal(err)
-	}
-	needNodeDisplayName := "Для симуляции"
-	nodeID, nodeClass, displayName, err := getAllFoldersFromServer(client, needNodeDisplayName)
-	if err != nil {
-		log.Fatal(err)
-	}
-	if err != nil {
-		log.Fatal(err)
-	}
-	log.Printf("NodeID: %v, NodeClass: %v, DisplayName: %s\n", nodeID, nodeClass, displayName)
-	err = clientCloser.CloseClient(client)
 }
