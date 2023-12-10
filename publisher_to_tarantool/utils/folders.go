@@ -1,11 +1,10 @@
-package get_all_folders
+package utils
 
 import (
 	"context"
-	"log"
-
 	"github.com/gopcua/opcua"
 	"github.com/gopcua/opcua/ua"
+	"log"
 )
 
 func GetAllFoldersFromServer(client *opcua.Client, displayName string) (*ua.ExpandedNodeID, error) {
