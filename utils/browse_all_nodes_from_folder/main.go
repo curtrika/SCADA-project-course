@@ -1,42 +1,13 @@
-// Copyright 2018-2020 opcua authors. All rights reserved.
-// Use of this source code is governed by a MIT-style license that can be
-// found in the LICENSE file.
-
-package main
+package browse_all_nodes_from_folder
 
 import (
 	"context"
-	"encoding/csv"
-	"flag"
-	"log"
-	"os"
-	"strconv"
-
 	"github.com/gopcua/opcua"
-	"github.com/gopcua/opcua/debug"
 	"github.com/gopcua/opcua/errors"
 	"github.com/gopcua/opcua/id"
 	"github.com/gopcua/opcua/ua"
+	"utils/models"
 )
-
-type NodeDef struct {
-	NodeID      *ua.NodeID
-	NodeClass   ua.NodeClass
-	BrowseName  string
-	Description string
-	AccessLevel ua.AccessLevelType
-	Path        string
-	DataType    string
-	Writable    bool
-	Unit        string
-	Scale       string
-	Min         string
-	Max         string
-}
-
-func (n NodeDef) Records() []string {
-	return []string{n.BrowseName, n.DataType, n.NodeID.String(), n.Unit, n.Scale, n.Min, n.Max, strconv.FormatBool(n.Writable), n.Description}
-}
 
 func join(a, b string) string {
 	if a == "" {
@@ -45,8 +16,7 @@ func join(a, b string) string {
 	return a + "." + b
 }
 
-func browse(ctx context.Context, n *opcua.Node, path string, level int) ([]NodeDef, error) {
-	// fmt.Printf("node:%s path:%q level:%d\n", n, path, level)
+func browse(ctx context.Context, n *opcua.Node, path string, level int) ([]models.NodeDef, error) {
 	if level > 10 {
 		return nil, nil
 	}
@@ -56,45 +26,43 @@ func browse(ctx context.Context, n *opcua.Node, path string, level int) ([]NodeD
 		return nil, err
 	}
 
-	var def = NodeDef{
+	var def = models.NodeDef{
 		NodeID: n.ID,
 	}
 
-	switch err := attrs[0].Status; err {
-	case ua.StatusOK:
+	switch err := attrs[0].Status; {
+	case errors.Is(err, ua.StatusOK):
 		def.NodeClass = ua.NodeClass(attrs[0].Value.Int())
 	default:
 		return nil, err
 	}
 
-	switch err := attrs[1].Status; err {
-	case ua.StatusOK:
+	switch err := attrs[1].Status; {
+	case errors.Is(err, ua.StatusOK):
 		def.BrowseName = attrs[1].Value.String()
 	default:
 		return nil, err
 	}
 
-	switch err := attrs[2].Status; err {
-	case ua.StatusOK:
+	switch err := attrs[2].Status; {
+	case errors.Is(err, ua.StatusOK):
 		def.Description = attrs[2].Value.String()
-	case ua.StatusBadAttributeIDInvalid:
-		// ignore
+	case errors.Is(err, ua.StatusBadAttributeIDInvalid):
 	default:
 		return nil, err
 	}
 
-	switch err := attrs[3].Status; err {
-	case ua.StatusOK:
+	switch err := attrs[3].Status; {
+	case errors.Is(err, ua.StatusOK):
 		def.AccessLevel = ua.AccessLevelType(attrs[3].Value.Int())
 		def.Writable = def.AccessLevel&ua.AccessLevelTypeCurrentWrite == ua.AccessLevelTypeCurrentWrite
-	case ua.StatusBadAttributeIDInvalid:
-		// ignore
+	case errors.Is(err, ua.StatusBadAttributeIDInvalid):
 	default:
 		return nil, err
 	}
 
-	switch err := attrs[4].Status; err {
-	case ua.StatusOK:
+	switch err := attrs[4].Status; {
+	case errors.Is(err, ua.StatusOK):
 		switch v := attrs[4].Value.NodeID().IntID(); v {
 		case id.DateTime:
 			def.DataType = "time.Time"
@@ -123,16 +91,14 @@ func browse(ctx context.Context, n *opcua.Node, path string, level int) ([]NodeD
 		default:
 			def.DataType = attrs[4].Value.NodeID().String()
 		}
-	case ua.StatusBadAttributeIDInvalid:
-		// ignore
+	case errors.Is(err, ua.StatusBadAttributeIDInvalid):
 	default:
 		return nil, err
 	}
 
 	def.Path = join(path, def.BrowseName)
-	// fmt.Printf("%d: def.Path:%s def.NodeClass:%s\n", level, def.Path, def.NodeClass)
 
-	var nodes []NodeDef
+	var nodes []models.NodeDef
 	if def.NodeClass == ua.NodeClassVariable {
 		nodes = append(nodes, def)
 	}
@@ -142,7 +108,6 @@ func browse(ctx context.Context, n *opcua.Node, path string, level int) ([]NodeD
 		if err != nil {
 			return errors.Errorf("References: %d: %s", refType, err)
 		}
-		// fmt.Printf("found %d child refs\n", len(refs))
 		for _, rn := range refs {
 			children, err := browse(ctx, rn, def.Path, level+1)
 			if err != nil {
@@ -165,40 +130,19 @@ func browse(ctx context.Context, n *opcua.Node, path string, level int) ([]NodeD
 	return nodes, nil
 }
 
-func main() {
-	endpoint := flag.String("endpoint", "opc.tcp://localhost:49875", "OPC UA Endpoint URL")
-	nodeID := flag.String("node", "ns=3;s=2C59479BA7Для симуляции_2", "node id for the root node")
-	flag.BoolVar(&debug.Enable, "debug", false, "enable debug logging")
-	flag.Parse()
-	log.SetFlags(0)
+func BrowseAllNodesFromHandler(client *opcua.Client, nodeID *ua.NodeID) ([]models.NodeDef, error) {
 
 	ctx := context.Background()
 
-	c, err := opcua.NewClient(*endpoint)
+	parseNodeID, err := ua.ParseNodeID(nodeID.String())
 	if err != nil {
-		log.Fatal(err)
-	}
-	if err := c.Connect(ctx); err != nil {
-		log.Fatal(err)
-	}
-	defer c.Close(ctx)
-
-	id, err := ua.ParseNodeID(*nodeID)
-	if err != nil {
-		log.Fatalf("invalid node id: %s", err)
+		return nil, err
 	}
 
-	nodeList, err := browse(ctx, c.Node(id), "", 0)
+	nodeList, err := browse(ctx, client.Node(parseNodeID), "", 0)
 	if err != nil {
-		log.Fatal(err)
+		return nil, err
 	}
 
-	w := csv.NewWriter(os.Stdout)
-	w.Comma = ';'
-	hdr := []string{"Name", "Type", "Addr", "Unit (SI)", "Scale", "Min", "Max", "Writable", "Description"}
-	w.Write(hdr)
-	for _, s := range nodeList {
-		w.Write(s.Records())
-	}
-	w.Flush()
+	return nodeList, nil
 }

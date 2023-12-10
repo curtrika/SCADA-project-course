@@ -1,8 +1,8 @@
-module awesomeProject
+module utils
 
-go 1.21
+go 1.21.1
 
-require github.com/gopcua/opcua v0.5.2
+require github.com/gopcua/opcua v0.5.3
 
 require (
 	github.com/pkg/errors v0.9.1 // indirect
