@@ -2,133 +2,56 @@ package main
 
 import (
 	"context"
-	"flag"
 	"fmt"
 	"github.com/gopcua/opcua"
-	"github.com/gopcua/opcua/debug"
 	"github.com/gopcua/opcua/id"
 	"github.com/gopcua/opcua/ua"
 	"log"
 	"time"
 	"utils/browse_all_nodes_from_folder"
-	"utils/close_client"
 	"utils/get_all_folders"
 	"utils/make_client"
 	"utils/models"
 )
 
-func main() {
-	var (
-		endpoint = flag.String("endpoint", "opc.tcp://localhost:49875", "OPC UA Endpoint URL")
-		policy   = flag.String("policy", "None", "Security policy: None, Basic128Rsa15, Basic256, Basic256Sha256. Default: auto")
-		mode     = flag.String("mode", "None", "Security mode: None, Sign, SignAndEncrypt. Default: auto")
-		certFile = flag.String("cert", "", "Path to cert.pem. Required for security mode/policy != None")
-		keyFile  = flag.String("key", "", "Path to private key.pem. Required for security mode/policy != None")
-		nodeID   = flag.String("node", "ns=3;s=2C59479BA712", "node id to subscribe to")
-		event    = flag.Bool("event", false, "subscribe to node event changes (Default: node value changes)")
-		interval = flag.Duration("interval", opcua.DefaultSubscriptionInterval, "subscription interval")
-	)
-	flag.BoolVar(&debug.Enable, "debug", false, "enable debug logging")
-	flag.Parse()
-	log.SetFlags(0)
-
-	// add an arbitrary timeout to demonstrate how to stop a subscription
-	// with a context.
-	d := 60 * time.Second
-	ctx, cancel := context.WithTimeout(context.Background(), d)
-	defer cancel()
-	log.Printf("Subscription will stop after %s for demonstration purposes", d)
-
-	endpoints, err := opcua.GetEndpoints(ctx, *endpoint)
+func canselSubscribe(sub *opcua.Subscription, ctx context.Context) error {
+	err := sub.Cancel(ctx)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
-	ep := opcua.SelectEndpoint(endpoints, *policy, ua.MessageSecurityModeFromString(*mode))
-	if ep == nil {
-		log.Fatal("Failed to find suitable endpoint")
-	}
-	ep.EndpointURL = *endpoint
+	return nil
+}
 
-	fmt.Println("*", ep.SecurityPolicyURI, ep.SecurityMode)
-
-	opts := []opcua.Option{
-		opcua.SecurityPolicy(*policy),
-		opcua.SecurityModeString(*mode),
-		opcua.CertificateFile(*certFile),
-		opcua.PrivateKeyFile(*keyFile),
-		opcua.AuthAnonymous(),
-		opcua.SecurityFromEndpoint(ep, ua.UserTokenTypeAnonymous),
-	}
-
-	c, err := opcua.NewClient(ep.EndpointURL, opts...)
-	if err != nil {
-		log.Fatal(err)
-	}
-	if err := c.Connect(ctx); err != nil {
-		log.Fatal(err)
-	}
-	defer c.Close(ctx)
+func subscribeOnChangesOfNode(c *opcua.Client, nodeID *ua.NodeID, event bool, ctx context.Context) (*opcua.Subscription, <-chan *opcua.PublishNotificationData, error) {
 
 	notifyCh := make(chan *opcua.PublishNotificationData)
 
 	sub, err := c.Subscribe(ctx, &opcua.SubscriptionParameters{
-		Interval: *interval,
+		Interval: opcua.DefaultSubscriptionInterval,
 	}, notifyCh)
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer sub.Cancel(ctx)
-	log.Printf("Created subscription with id %v", sub.SubscriptionID)
+	log.Printf("Created subscription with parseNodeID %v", sub.SubscriptionID)
 
-	id, err := ua.ParseNodeID(*nodeID)
+	parseNodeID, err := ua.ParseNodeID(nodeID.String())
 	if err != nil {
 		log.Fatal(err)
 	}
 
 	var miCreateRequest *ua.MonitoredItemCreateRequest
-	var eventFieldNames []string
-	if *event {
-		miCreateRequest, eventFieldNames = eventRequest(id)
+	var _ []string
+	if event {
+		miCreateRequest, _ = eventRequest(parseNodeID)
 	} else {
-		miCreateRequest = valueRequest(id)
+		miCreateRequest = valueRequest(parseNodeID)
 	}
 	res, err := sub.Monitor(ctx, ua.TimestampsToReturnBoth, miCreateRequest)
 	if err != nil || res.Results[0].StatusCode != ua.StatusOK {
 		log.Fatal(err)
 	}
 
-	// read from subscription's notification channel until ctx is cancelled
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case res := <-notifyCh:
-			if res.Error != nil {
-				log.Print(res.Error)
-				continue
-			}
-
-			switch x := res.Value.(type) {
-			case *ua.DataChangeNotification:
-				for _, item := range x.MonitoredItems {
-					data := item.Value.Value.Value()
-					log.Printf("MonitoredItem with client handle %v = %v", item.ClientHandle, data)
-				}
-
-			case *ua.EventNotificationList:
-				for _, item := range x.Events {
-					log.Printf("Event for client handle: %v\n", item.ClientHandle)
-					for i, field := range item.EventFields {
-						log.Printf("%v: %v of Type: %T", eventFieldNames[i], field.Value(), field.Value())
-					}
-					log.Println()
-				}
-
-			default:
-				log.Printf("what's this publish result? %T", res.Value)
-			}
-		}
-	}
+	return sub, notifyCh, nil
 }
 
 func valueRequest(nodeID *ua.NodeID) *ua.MonitoredItemCreateRequest {
@@ -212,25 +135,79 @@ func eventRequest(nodeID *ua.NodeID) (*ua.MonitoredItemCreateRequest, []string) 
 }
 
 func main() {
-	client, err := make_client.GetClient("localhost:49875")
+	ctx := context.Background()
+	opcUaConfiguration := models.OpcUaClientFullConfigc{
+		Endpoint: "localhost:49875",
+		Policy:   "None",
+		Mode:     "None",
+		CertFile: "",
+		KeyFile:  "",
+	}
+	client, err := make_client.GetClient(opcUaConfiguration)
 	if err != nil {
 		log.Fatal(err)
 	}
+	defer func(client *opcua.Client, ctx context.Context) {
+		err := client.Close(ctx)
+		if err != nil {
+
+		}
+	}(client, ctx)
 	needNodeDisplayName := "Для симуляции"
 	nodeID, err := get_all_folders.GetAllFoldersFromServer(client, needNodeDisplayName)
 	if err != nil {
 		log.Fatal(err)
 	}
+	fmt.Println(nodeID.NodeID)
 	var nodes []models.NodeDef
 	nodes, err = browse_all_nodes_from_folder.BrowseAllNodesFromHandler(client, nodeID.NodeID)
 	if err != nil {
 		log.Fatal(err)
 	}
-	for _, value := range nodes {
-		fmt.Println(value.NodeID)
+	var needNode *ua.NodeID
+	for _, values := range nodes {
+		if values.BrowseName == "vrTemperatureA" {
+			fmt.Println(values.BrowseName)
+			needNode = values.NodeID
+		}
 	}
-	err = close_client.CloseClient(client)
+	fmt.Println(needNode)
+	// Создание подписки
+	subscription, notifyCh, err := subscribeOnChangesOfNode(client, needNode, false, ctx)
 	if err != nil {
 		log.Fatal(err)
+	}
+	defer func() {
+		// Отмена подписки при завершении работы программы
+		err := canselSubscribe(subscription, ctx)
+		if err != nil {
+			log.Fatal(err)
+		}
+	}()
+
+	// Пример чтения результатов из канала уведомлений в течение некоторого времени
+	timeout := time.After(30 * time.Second)
+	for {
+		select {
+		case <-timeout:
+			log.Println("Timeout reached. Exiting.")
+			return
+		case res := <-notifyCh:
+			if res.Error != nil {
+				log.Print(res.Error)
+				continue
+			}
+
+			switch x := res.Value.(type) {
+			case *ua.DataChangeNotification:
+				for _, item := range x.MonitoredItems {
+					data := item.Value.Value.Value()
+					log.Printf("MonitoredItem with client handle %v = %v", item.ClientHandle, data)
+				}
+
+			default:
+				log.Printf("what's this publish result? %T", res.Value)
+			}
+		}
 	}
 }
