@@ -135,6 +135,7 @@ func eventRequest(nodeID *ua.NodeID) (*ua.MonitoredItemCreateRequest, []string) 
 }
 
 func main() {
+	// ГОСПОДЬ КАК-ТО ПОМОГ МНЕ эТО ЗАПУСТИТЬ СПАСИБО ЕМУ ЗА ЭТО НАХУЙ
 	ctx := context.Background()
 	opcUaConfiguration := models.OpcUaClientFullConfigc{
 		Endpoint: "localhost:49875",
