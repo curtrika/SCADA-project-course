@@ -42,16 +42,15 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	var needNode *ua.NodeID
+	var arrayNode []*ua.NodeID
 	for _, values := range nodes {
-		if values.BrowseName == "vrTemperatureA" {
-			fmt.Println(values.BrowseName)
-			needNode = values.NodeID
-		}
+		fmt.Println(values.BrowseName)
+		arrayNode = append(arrayNode, values.NodeID)
 	}
-	fmt.Println(needNode)
+	fmt.Println(arrayNode)
+	fmt.Println(nodeID.NodeID)
 	// Создание подписки
-	subscription, notifyCh, err := utils.SubscribeOnChangesOfNode(client, needNode, false, ctx)
+	subscription, notifyCh, err := utils.SubscribeOnChangesOfNode(client, arrayNode, false, ctx)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -78,9 +77,18 @@ func main() {
 
 			switch x := res.Value.(type) {
 			case *ua.DataChangeNotification:
-				for _, item := range x.MonitoredItems {
+				//var test *ua.DataChangeNotification
+				//test1, err := jsoniter.Marshal(res.Value)
+				//if err != nil {
+				//	log.Fatal(err)
+				//}
+				//err = jsoniter.Unmarshal(test1, test)
+				//if err != nil {
+				//	log.Fatal(err)
+				//}
+				for i, item := range x.MonitoredItems {
 					data := item.Value.Value.Value()
-					log.Printf("MonitoredItem with client handle %v = %v", item.ClientHandle, data)
+					log.Printf("MonitoredItem with client handle %v, %v = %v", x.DiagnosticInfos[i].AdditionalInfo, item.ClientHandle, data)
 				}
 
 			default:
