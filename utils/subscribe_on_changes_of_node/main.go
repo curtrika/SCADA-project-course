@@ -174,6 +174,10 @@ func main() {
 	}
 	fmt.Println(needNode)
 	// Создание подписки
+	subscription, notifyCh, err := subscribeOnChangesOfNode(client, needNode, false, ctx)
+	if err != nil {
+		log.Fatal(err)
+	}
 	defer func() {
 		// Отмена подписки при завершении работы программы
 		err := canselSubscribe(subscription, ctx)
