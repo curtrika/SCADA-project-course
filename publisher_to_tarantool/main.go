@@ -3,8 +3,8 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/gopcua/opcua"
-	"github.com/gopcua/opcua/ua"
+	"github.com/AlexandrLevkovets/opcua"
+	"github.com/AlexandrLevkovets/opcua/ua"
 	"log"
 	"publisher_to_tarantool/models"
 	"publisher_to_tarantool/utils"
@@ -47,8 +47,8 @@ func main() {
 		fmt.Println(values.BrowseName)
 		arrayNode = append(arrayNode, values.NodeID)
 	}
-	fmt.Println(arrayNode)
-	fmt.Println(nodeID.NodeID)
+	//fmt.Println(arrayNode)
+	//fmt.Println(nodeID.NodeID)
 	// Создание подписки
 	subscription, notifyCh, err := utils.SubscribeOnChangesOfNode(client, arrayNode, false, ctx)
 	if err != nil {
@@ -61,7 +61,13 @@ func main() {
 			log.Fatal(err)
 		}
 	}()
-
+	var values []*opcua.MonitoredItem
+	for _, value := range subscription.Items {
+		values = append(values, value)
+	}
+	log.Print(len(arrayNode))
+	log.Print(values[0].Res.MonitoredItemID)
+	log.Print(values[0].Req.ItemToMonitor.NodeID)
 	// Пример чтения результатов из канала уведомлений в течение некоторого времени
 	timeout := time.After(30 * time.Second)
 	for {
@@ -74,7 +80,6 @@ func main() {
 				log.Print(res.Error)
 				continue
 			}
-
 			switch x := res.Value.(type) {
 			case *ua.DataChangeNotification:
 				//var test *ua.DataChangeNotification
@@ -86,9 +91,11 @@ func main() {
 				//if err != nil {
 				//	log.Fatal(err)
 				//}
+				log.Println(x.DiagnosticInfos)
 				for i, item := range x.MonitoredItems {
+					fmt.Println(res.SubscriptionID)
 					data := item.Value.Value.Value()
-					log.Printf("MonitoredItem with client handle %v, %v = %v", x.DiagnosticInfos[i].AdditionalInfo, item.ClientHandle, data)
+					log.Printf("MonitoredItem with client handle %s, %v = %v", arrayNode[i], item.ClientHandle, data)
 				}
 
 			default:
