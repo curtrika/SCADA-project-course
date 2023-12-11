@@ -1,12 +1,20 @@
-package make_client
+package utils
 
 import (
 	"context"
 	"fmt"
-	"github.com/gopcua/opcua"
-	"github.com/gopcua/opcua/ua"
-	"utils/models"
+	"github.com/AlexandrLevkovets/opcua"
+	"github.com/AlexandrLevkovets/opcua/ua"
+	"publisher_to_tarantool/models"
 )
+
+func CloseClient(client *opcua.Client) error {
+	err := client.Close(context.Background())
+	if err != nil {
+		return fmt.Errorf("ошибка при закрытии клиента: %w", err)
+	}
+	return nil
+}
 
 func GetClient(opts models.OpcUaClientFullConfigc) (client *opcua.Client, error error) {
 	fullEndpoint := "opc.tcp://" + opts.Endpoint
