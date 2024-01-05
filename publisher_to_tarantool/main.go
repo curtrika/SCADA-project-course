@@ -13,16 +13,17 @@ import (
 func main() {
 	// ГОСПОДЬ КАК-ТО ПОМОГ МНЕ эТО ЗАПУСТИТЬ СПАСИБО ЕМУ ЗА ЭТО НАХУЙ
 	ctx := context.Background()
+	cfg, _ := utils.ParseConfig("config.json")
 	opcUaConfiguration := models.OpcUaClientFullConfigc{
-		Endpoint: "localhost:49875",
-		Policy:   "None",
-		Mode:     "None",
-		CertFile: "",
-		KeyFile:  "",
+		Endpoint: cfg.Endpoint,
+		Policy:   cfg.Policy,
+		Mode:     cfg.Mode,
+		CertFile: cfg.CertFile,
+		KeyFile:  cfg.KeyFile,
 	}
 	client, err := utils.GetClient(opcUaConfiguration)
 	if err != nil {
-		log.Fatal(err)
+		log.Panic(err)
 	}
 	defer func(client *opcua.Client, ctx context.Context) {
 		err := client.Close(ctx)
@@ -30,36 +31,35 @@ func main() {
 
 		}
 	}(client, ctx)
-	needNodeDisplayName := "Для симуляции"
-	nodeID, err := utils.GetAllFoldersFromServer(client, needNodeDisplayName)
+	nodeID, err := utils.GetAllFoldersFromServer(client, cfg.NeedNodeDisplayName)
 	if err != nil {
-		log.Fatal(err)
+		log.Panic(err)
 	}
-	//fmt.Println(nodeID.NodeID)
 	var nodes []models.NodeDef
 	nodes, err = utils.BrowseAllNodesFromHandler(client, nodeID.NodeID)
 	if err != nil {
-		log.Fatal(err)
+		log.Panic(err)
 	}
 	var notifyChArray []<-chan *opcua.PublishNotificationData
 	var subscriptionArray []*opcua.Subscription
 	var subMap = make(map[uint32]*ua.NodeID)
 	for _, value := range nodes {
-		subscription, notifyCh, err := utils.SubscribeOnChangesOfNode(client, value.NodeID, false, ctx)
-		if err != nil {
-			log.Fatal(err)
+		if utils.Contains(cfg.NeedSubNodeDisplayName, value.BrowseName) {
+			subscription, notifyCh, err := utils.SubscribeOnChangesOfNode(client, value.NodeID, false, ctx)
+			if err != nil {
+				log.Panic(err)
+			}
+			notifyChArray = append(notifyChArray, notifyCh)
+			subscriptionArray = append(subscriptionArray, subscription)
+			subMap[subscription.SubscriptionID] = value.NodeID
 		}
-		notifyChArray = append(notifyChArray, notifyCh)
-		subscriptionArray = append(subscriptionArray, subscription)
-		subMap[subscription.SubscriptionID] = value.NodeID
 	}
 	notifyCh := utils.MergeWait(notifyChArray...)
 	defer func() {
 		for _, subscription := range subscriptionArray {
-			// Отмена подписки при завершении работы программы
 			err := utils.CanselSubscribe(subscription, ctx)
 			if err != nil {
-				log.Fatal(err)
+				log.Panic(err)
 			}
 		}
 	}()
@@ -76,15 +76,6 @@ func main() {
 			}
 			switch x := res.Value.(type) {
 			case *ua.DataChangeNotification:
-				//var test *ua.DataChangeNotification
-				//test1, err := jsoniter.Marshal(res.Value)
-				//if err != nil {
-				//	log.Fatal(err)
-				//}
-				//err = jsoniter.Unmarshal(test1, test)
-				//if err != nil {
-				//	log.Fatal(err)
-				//}
 				for _, item := range x.MonitoredItems {
 					data := item.Value.Value.Value()
 					log.Printf("MonitoredItem with client handle,  %v = %v", subMap[res.SubscriptionID], data)
