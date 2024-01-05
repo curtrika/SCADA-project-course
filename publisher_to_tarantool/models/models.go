@@ -1,6 +1,7 @@
 package models
 
 import (
+	"github.com/AlexandrLevkovets/opcua"
 	"github.com/AlexandrLevkovets/opcua/ua"
 )
 
@@ -31,4 +32,9 @@ type MonitoredItem struct {
 	req *ua.MonitoredItemCreateRequest
 	res *ua.MonitoredItemCreateResult
 	ts  ua.TimestampsToReturn
+}
+
+type SubscribtionMap struct {
+	Subscribtion *opcua.Subscription
+	NodeID       *ua.NodeID
 }

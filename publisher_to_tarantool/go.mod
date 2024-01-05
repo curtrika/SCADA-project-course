@@ -2,7 +2,7 @@ module publisher_to_tarantool
 
 go 1.20
 
-require github.com/AlexandrLevkovets/opcua v1.0.2
+require github.com/AlexandrLevkovets/opcua v1.0.5
 
 require (
 	github.com/pkg/errors v0.9.1 // indirect

@@ -16,7 +16,7 @@ func CanselSubscribe(sub *opcua.Subscription, ctx context.Context) error {
 	return nil
 }
 
-func SubscribeOnChangesOfNode(c *opcua.Client, nodeID []*ua.NodeID, event bool, ctx context.Context) (*opcua.Subscription, <-chan *opcua.PublishNotificationData, error) {
+func SubscribeOnChangesOfNode(c *opcua.Client, nodeID *ua.NodeID, event bool, ctx context.Context) (*opcua.Subscription, <-chan *opcua.PublishNotificationData, error) {
 
 	notifyCh := make(chan *opcua.PublishNotificationData)
 
@@ -28,13 +28,11 @@ func SubscribeOnChangesOfNode(c *opcua.Client, nodeID []*ua.NodeID, event bool, 
 	}
 	log.Printf("Created subscription with parseNodeID %v", sub.SubscriptionID)
 	var parseNodeIds []*ua.NodeID
-	for _, value := range nodeID {
-		parseNodeID, err := ua.ParseNodeID(value.String())
-		if err != nil {
-			log.Fatal(err)
-		}
-		parseNodeIds = append(parseNodeIds, parseNodeID)
+	parseNodeID, err := ua.ParseNodeID(nodeID.String())
+	if err != nil {
+		log.Fatal(err)
 	}
+	parseNodeIds = append(parseNodeIds, parseNodeID)
 
 	var miCreateRequests []*ua.MonitoredItemCreateRequest
 	var _ []string

@@ -36,38 +36,47 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Println(nodeID.NodeID)
+	//fmt.Println(nodeID.NodeID)
 	var nodes []models.NodeDef
 	nodes, err = utils.BrowseAllNodesFromHandler(client, nodeID.NodeID)
 	if err != nil {
 		log.Fatal(err)
 	}
-	var arrayNode []*ua.NodeID
-	for _, values := range nodes {
-		fmt.Println(values.BrowseName)
-		arrayNode = append(arrayNode, values.NodeID)
+	var notifyCh <-chan *opcua.PublishNotificationData
+	var subscriptionArray []models.SubscribtionMap
+	for _, value := range nodes {
+		if value.BrowseName == "vrLevelA" {
+			var subscription *opcua.Subscription
+			subscription, notifyCh, err = utils.SubscribeOnChangesOfNode(client, value.NodeID, false, ctx)
+			if err != nil {
+				log.Fatal(err)
+			}
+			subscriptionArray = append(subscriptionArray, models.SubscribtionMap{Subscribtion: subscription, NodeID: value.NodeID})
+		}
 	}
-	//fmt.Println(arrayNode)
-	//fmt.Println(nodeID.NodeID)
-	// Создание подписки
-	subscription, notifyCh, err := utils.SubscribeOnChangesOfNode(client, arrayNode, false, ctx)
-	if err != nil {
-		log.Fatal(err)
-	}
+	//notifyCh := utils.MergeWait(notifyChArray...)
 	defer func() {
-		// Отмена подписки при завершении работы программы
-		err := utils.CanselSubscribe(subscription, ctx)
-		if err != nil {
-			log.Fatal(err)
+		for _, subscription := range subscriptionArray {
+			// Отмена подписки при завершении работы программы
+			err := utils.CanselSubscribe(subscription.Subscribtion, ctx)
+			if err != nil {
+				log.Fatal(err)
+			}
 		}
 	}()
-	var values []*opcua.MonitoredItem
-	for _, value := range subscription.Items {
-		values = append(values, value)
-	}
-	log.Print(len(arrayNode))
-	log.Print(values[0].Res.MonitoredItemID)
-	log.Print(values[0].Req.ItemToMonitor.NodeID)
+	//var values []*opcua.MonitoredItem
+	//for _, value := range subscription.Items {
+	//	values = append(values, value)
+	//}
+	//log.Print(len(arrayNode))
+	//for _, node := range values {
+	//	if node.Res.MonitoredItemID == 6 {
+	//		log.Print(node.Res.MonitoredItemID)
+	//		log.Print(node.Req.ItemToMonitor.NodeID) //ns=3;s=2C59479BA740
+	//	}
+	//}
+	//log.Print(values[0].Res.MonitoredItemID)
+	//log.Print(values[0].Req.ItemToMonitor.NodeID)
 	// Пример чтения результатов из канала уведомлений в течение некоторого времени
 	timeout := time.After(30 * time.Second)
 	for {
@@ -91,13 +100,15 @@ func main() {
 				//if err != nil {
 				//	log.Fatal(err)
 				//}
-				log.Println(x.DiagnosticInfos)
-				for i, item := range x.MonitoredItems {
-					fmt.Println(res.SubscriptionID)
+				var test []error
+				for _, item := range x.MonitoredItems {
 					data := item.Value.Value.Value()
-					log.Printf("MonitoredItem with client handle %s, %v = %v", arrayNode[i], item.ClientHandle, data)
+					test = append(test, fmt.Errorf("MonitoredItem with client handle,  %v = %v", item.ClientHandle, data))
+					log.Printf("MonitoredItem with client handle,  %v = %v", item.ClientHandle, data)
 				}
-
+				log.Println(len(x.MonitoredItems))
+				log.Println("КОНЕЦ ГОВНА")
+				log.Println(len(test))
 			default:
 				log.Printf("what's this publish result? %T", res.Value)
 			}
