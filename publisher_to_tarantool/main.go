@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"github.com/AlexandrLevkovets/opcua"
 	"github.com/AlexandrLevkovets/opcua/ua"
 	"log"
@@ -42,42 +41,28 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	var notifyCh <-chan *opcua.PublishNotificationData
-	var subscriptionArray []models.SubscribtionMap
+	var notifyChArray []<-chan *opcua.PublishNotificationData
+	var subscriptionArray []*opcua.Subscription
+	var subMap = make(map[uint32]*ua.NodeID)
 	for _, value := range nodes {
-		if value.BrowseName == "vrLevelA" {
-			var subscription *opcua.Subscription
-			subscription, notifyCh, err = utils.SubscribeOnChangesOfNode(client, value.NodeID, false, ctx)
-			if err != nil {
-				log.Fatal(err)
-			}
-			subscriptionArray = append(subscriptionArray, models.SubscribtionMap{Subscribtion: subscription, NodeID: value.NodeID})
+		subscription, notifyCh, err := utils.SubscribeOnChangesOfNode(client, value.NodeID, false, ctx)
+		if err != nil {
+			log.Fatal(err)
 		}
+		notifyChArray = append(notifyChArray, notifyCh)
+		subscriptionArray = append(subscriptionArray, subscription)
+		subMap[subscription.SubscriptionID] = value.NodeID
 	}
-	//notifyCh := utils.MergeWait(notifyChArray...)
+	notifyCh := utils.MergeWait(notifyChArray...)
 	defer func() {
 		for _, subscription := range subscriptionArray {
 			// Отмена подписки при завершении работы программы
-			err := utils.CanselSubscribe(subscription.Subscribtion, ctx)
+			err := utils.CanselSubscribe(subscription, ctx)
 			if err != nil {
 				log.Fatal(err)
 			}
 		}
 	}()
-	//var values []*opcua.MonitoredItem
-	//for _, value := range subscription.Items {
-	//	values = append(values, value)
-	//}
-	//log.Print(len(arrayNode))
-	//for _, node := range values {
-	//	if node.Res.MonitoredItemID == 6 {
-	//		log.Print(node.Res.MonitoredItemID)
-	//		log.Print(node.Req.ItemToMonitor.NodeID) //ns=3;s=2C59479BA740
-	//	}
-	//}
-	//log.Print(values[0].Res.MonitoredItemID)
-	//log.Print(values[0].Req.ItemToMonitor.NodeID)
-	// Пример чтения результатов из канала уведомлений в течение некоторого времени
 	timeout := time.After(30 * time.Second)
 	for {
 		select {
@@ -100,15 +85,10 @@ func main() {
 				//if err != nil {
 				//	log.Fatal(err)
 				//}
-				var test []error
 				for _, item := range x.MonitoredItems {
 					data := item.Value.Value.Value()
-					test = append(test, fmt.Errorf("MonitoredItem with client handle,  %v = %v", item.ClientHandle, data))
-					log.Printf("MonitoredItem with client handle,  %v = %v", item.ClientHandle, data)
+					log.Printf("MonitoredItem with client handle,  %v = %v", subMap[res.SubscriptionID], data)
 				}
-				log.Println(len(x.MonitoredItems))
-				log.Println("КОНЕЦ ГОВНА")
-				log.Println(len(test))
 			default:
 				log.Printf("what's this publish result? %T", res.Value)
 			}
