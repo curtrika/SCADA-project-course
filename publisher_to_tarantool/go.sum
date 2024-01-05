@@ -1,5 +1,5 @@
-github.com/AlexandrLevkovets/opcua v1.0.2 h1:seI/2a3YrL+9p+e4kCNOD2b5gIgFjJS4WSnzlXsPGWY=
-github.com/AlexandrLevkovets/opcua v1.0.2/go.mod h1:3yjkRbpARSzgbjazO2P/ZeXpQmvmfBBENkEQd7ML/Xk=
+github.com/AlexandrLevkovets/opcua v1.0.6 h1:0xY5WsVH20h1B8XiK3etJbfa2oGmV6dpSH/gCjzehxo=
+github.com/AlexandrLevkovets/opcua v1.0.6/go.mod h1:3yjkRbpARSzgbjazO2P/ZeXpQmvmfBBENkEQd7ML/Xk=
 github.com/pascaldekloe/goe v0.1.1 h1:Ah6WQ56rZONR3RW3qWa2NCZ6JAVvSpUcoLBaOmYFt9Q=
 github.com/pkg/errors v0.9.1 h1:FEBLx1zS214owpjy7qsBeixbURkuhQAwrK5UwLGTwt4=
 github.com/pkg/errors v0.9.1/go.mod h1:bwawxfHBFNV+L2hUp1rHADufV3IMtnDRdf1r5NINEl0=

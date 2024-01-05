@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"github.com/AlexandrLevkovets/opcua"
 	"github.com/AlexandrLevkovets/opcua/ua"
 	"log"
@@ -36,39 +35,34 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Println(nodeID.NodeID)
+	//fmt.Println(nodeID.NodeID)
 	var nodes []models.NodeDef
 	nodes, err = utils.BrowseAllNodesFromHandler(client, nodeID.NodeID)
 	if err != nil {
 		log.Fatal(err)
 	}
-	var arrayNode []*ua.NodeID
-	for _, values := range nodes {
-		fmt.Println(values.BrowseName)
-		arrayNode = append(arrayNode, values.NodeID)
-	}
-	//fmt.Println(arrayNode)
-	//fmt.Println(nodeID.NodeID)
-	// Создание подписки
-	subscription, notifyCh, err := utils.SubscribeOnChangesOfNode(client, arrayNode, false, ctx)
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer func() {
-		// Отмена подписки при завершении работы программы
-		err := utils.CanselSubscribe(subscription, ctx)
+	var notifyChArray []<-chan *opcua.PublishNotificationData
+	var subscriptionArray []*opcua.Subscription
+	var subMap = make(map[uint32]*ua.NodeID)
+	for _, value := range nodes {
+		subscription, notifyCh, err := utils.SubscribeOnChangesOfNode(client, value.NodeID, false, ctx)
 		if err != nil {
 			log.Fatal(err)
 		}
-	}()
-	var values []*opcua.MonitoredItem
-	for _, value := range subscription.Items {
-		values = append(values, value)
+		notifyChArray = append(notifyChArray, notifyCh)
+		subscriptionArray = append(subscriptionArray, subscription)
+		subMap[subscription.SubscriptionID] = value.NodeID
 	}
-	log.Print(len(arrayNode))
-	log.Print(values[0].Res.MonitoredItemID)
-	log.Print(values[0].Req.ItemToMonitor.NodeID)
-	// Пример чтения результатов из канала уведомлений в течение некоторого времени
+	notifyCh := utils.MergeWait(notifyChArray...)
+	defer func() {
+		for _, subscription := range subscriptionArray {
+			// Отмена подписки при завершении работы программы
+			err := utils.CanselSubscribe(subscription, ctx)
+			if err != nil {
+				log.Fatal(err)
+			}
+		}
+	}()
 	timeout := time.After(30 * time.Second)
 	for {
 		select {
@@ -91,13 +85,10 @@ func main() {
 				//if err != nil {
 				//	log.Fatal(err)
 				//}
-				log.Println(x.DiagnosticInfos)
-				for i, item := range x.MonitoredItems {
-					fmt.Println(res.SubscriptionID)
+				for _, item := range x.MonitoredItems {
 					data := item.Value.Value.Value()
-					log.Printf("MonitoredItem with client handle %s, %v = %v", arrayNode[i], item.ClientHandle, data)
+					log.Printf("MonitoredItem with client handle,  %v = %v", subMap[res.SubscriptionID], data)
 				}
-
 			default:
 				log.Printf("what's this publish result? %T", res.Value)
 			}
