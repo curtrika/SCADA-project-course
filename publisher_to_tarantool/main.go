@@ -27,6 +27,7 @@ func main() {
 	if err != nil {
 		log.Panic(err)
 	}
+	// Заменить на метод из утилс (клиент)
 	defer func(client *opcua.Client, ctx context.Context) {
 		err := client.Close(ctx)
 		if err != nil {
