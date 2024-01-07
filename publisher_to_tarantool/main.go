@@ -13,7 +13,9 @@ import (
 func main() {
 	// ГОСПОДЬ КАК-ТО ПОМОГ МНЕ эТО ЗАПУСТИТЬ СПАСИБО ЕМУ ЗА ЭТО НАХУЙ
 	ctx := context.Background()
+	// парсинг конфига
 	cfg, _ := utils.ParseConfig("config.json")
+	// подключение к опс юа серверу
 	opcUaConfiguration := models.OpcUaClientFullConfigc{
 		Endpoint: cfg.Endpoint,
 		Policy:   cfg.Policy,
@@ -31,15 +33,18 @@ func main() {
 
 		}
 	}(client, ctx)
+	// Получение айдишника главной ноды по дисплей нейму
 	nodeID, err := utils.GetAllFoldersFromServer(client, cfg.NeedNodeDisplayName)
 	if err != nil {
 		log.Panic(err)
 	}
 	var nodes []models.NodeDef
+	// Получение всех внутренних нод по айдишнику главной
 	nodes, err = utils.BrowseAllNodesFromHandler(client, nodeID.NodeID)
 	if err != nil {
 		log.Panic(err)
 	}
+	// Подписочки)))
 	var notifyChArray []<-chan *opcua.PublishNotificationData
 	var subscriptionArray []*opcua.Subscription
 	var subMap = make(map[uint32]*ua.NodeID)
