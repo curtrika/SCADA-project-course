@@ -8,7 +8,7 @@ import (
 	"log"
 )
 
-func CanselSubscribe(sub *opcua.Subscription, ctx context.Context) error {
+func CancelSubscribe(ctx context.Context, sub *opcua.Subscription) error {
 	err := sub.Cancel(ctx)
 	if err != nil {
 		return err
@@ -16,7 +16,7 @@ func CanselSubscribe(sub *opcua.Subscription, ctx context.Context) error {
 	return nil
 }
 
-func SubscribeOnChangesOfNode(c *opcua.Client, nodeID *ua.NodeID, event bool, ctx context.Context) (*opcua.Subscription, <-chan *opcua.PublishNotificationData, error) {
+func SubscribeOnChangesOfNode(ctx context.Context, c *opcua.Client, nodeID *ua.NodeID, event bool) (*opcua.Subscription, <-chan *opcua.PublishNotificationData, error) {
 
 	notifyCh := make(chan *opcua.PublishNotificationData)
 

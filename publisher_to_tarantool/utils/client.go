@@ -8,15 +8,15 @@ import (
 	"publisher_to_tarantool/models"
 )
 
-func CloseClient(client *opcua.Client) error {
-	err := client.Close(context.Background())
+func CloseClient(ctx context.Context, client *opcua.Client) error {
+	err := client.Close(ctx)
 	if err != nil {
 		return fmt.Errorf("ошибка при закрытии клиента: %w", err)
 	}
 	return nil
 }
 
-func GetClient(opts models.OpcUaClientFullConfigc) (client *opcua.Client, error error) {
+func GetClient(opts models.OpcUaClientFullConfig) (client *opcua.Client, error error) {
 	fullEndpoint := "opc.tcp://" + opts.Endpoint
 	ctx := context.Background()
 	allEndpoints, err := opcua.GetEndpoints(ctx, fullEndpoint)
