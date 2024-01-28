@@ -10,17 +10,8 @@ import (
 	"strings"
 )
 
-//
-//func join(a, b string) string {
-//	if a == "" {
-//		return b
-//	}
-//	strings.jo
-//	return a + "." + b
-//}
-
 func GetMainNodeID(client *opcua.Client, cfg models.Config) (*ua.NodeID, error) {
-	nodeID, err := getAllFoldersFromServer(client, cfg.NeedNodeDisplayName)
+	nodeID, err := GetAllFoldersFromServer(client, cfg.NeedNodeDisplayName)
 	if err != nil {
 		return nil, err
 	}

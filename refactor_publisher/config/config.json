@@ -5,5 +5,5 @@
   "CertFile": "",
   "KeyFile":  "",
   "NeedNodeDisplayName": "Для симуляции",
-  "NeedSubNodeDisplayName": ["vrLevelA", "vrLevelB", "vrLog"]
+  "NeedSubNodeDisplayName": ["vrLevelA", "vrLevelB"]
 }

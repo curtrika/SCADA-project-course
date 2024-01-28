@@ -2,57 +2,100 @@ package main
 
 import (
 	"context"
-	"github.com/AlexandrLevkovets/opcua"
+	"fmt"
 	"github.com/sirupsen/logrus"
 	"log"
-	"refactor_publisher/internal/client"
+	"refactor_publisher/internal/configUpdate"
 	"refactor_publisher/internal/models"
 	"refactor_publisher/internal/service"
 	"refactor_publisher/internal/utils"
+	"sync"
+	"time"
 )
+
+func processData(ctx context.Context, cfgUpdater *configUpdate.ConfigUpdater, endpoint string, configReady *sync.Cond) {
+	for {
+		select {
+		case <-cfgUpdater.ConfigUpdateCh:
+			// Обработка изменений конфигурации
+
+			cfgUpdater.Lock()
+			// Получение текущей конфигурации
+			currentConfig := cfgUpdater.CurrentConfigs[endpoint]
+			cfgUpdater.Unlock()
+
+			fmt.Printf("Current config: %+v\n", currentConfig)
+
+			mainNodeID, err := service.GetMainNodeID(cfgUpdater.OpcClients[endpoint], *currentConfig)
+			// Получение всех внутренних нод по айдишнику главной
+			nodes, err := service.BrowseAllNodesFromHandler(cfgUpdater.OpcClients[endpoint], mainNodeID)
+			if err != nil {
+				// Обработка ошибки получения узлов
+				logrus.Warnf("Error browsing nodes: %v", err)
+				continue
+			}
+
+			// Подписка на изменения
+			notifyCh, _, subMap, err := service.SubscribeToNodes(ctx, cfgUpdater.OpcClients[endpoint], *currentConfig, nodes)
+			if err != nil {
+				// Обработка ошибки подписки на узлы
+				logrus.Warnf("Error subscribing to nodes: %v", err)
+				continue
+			}
+
+			// Мониторинг изменений
+			service.MonitorChanges(notifyCh, subMap)
+
+			// Ожидание следующего уведомления или изменения конфигурации
+		case <-ctx.Done():
+			// Завершение работы при отмене контекста
+			return
+		}
+	}
+}
 
 func main() {
 	ctx := context.Background()
-	cfg, _ := utils.ParseConfig("config.json")
-	logrus.Printf("Got host: %v", cfg.Endpoint)
-	OPCClient, err := client.SetupOPCUAConnection(*cfg)
+	configUpdater := configUpdate.NewConfigUpdaterV2()
+	cfg, err := utils.ParseConfig("config.json")
 	if err != nil {
-		//TODO handle
-		logrus.Panicf("can't setup connection to OPC UA server: %v", err)
+		log.Fatalf("Error parsing initial configuration: %v", err)
 	}
-	defer func(ctx context.Context, OPCClient *opcua.Client) {
-		err := client.CloseClient(ctx, OPCClient)
-		if err != nil {
-			//TODO handle
-			logrus.Panicf("error while closing connection, err: %v", err)
+	// Установка начальной конфигурации
+	configUpdater.AddConfig(cfg)
+
+	// Мьютекс и условная переменная для синхронизации запуска горутин
+	var mu sync.Mutex
+	configReady := sync.NewCond(&mu)
+
+	// Запуск горутины для мониторинга изменений
+	for endpoint := range configUpdater.CurrentConfigs {
+		go processData(ctx, configUpdater, endpoint, configReady)
+	}
+	// Ожидание завершения чтения начальной конфигурации
+	configReady.Broadcast()
+
+	// Запуск горутины для асинхронного обновления конфигов
+	go func() {
+		time.Sleep(5 * time.Second)
+
+		// Пример изменения конфига (может быть получен из веб-интерфейса или другого источника)
+		// Получение нового конфига из тарантула
+		newConfig := &models.Config{
+			Endpoint:               "localhost:49875",
+			Policy:                 "None",
+			Mode:                   "None",
+			CertFile:               "",
+			KeyFile:                "",
+			NeedNodeDisplayName:    "Для симуляции",
+			NeedSubNodeDisplayName: []string{"vrLevelA"},
 		}
-	}(ctx, OPCClient)
 
-	mainNodeID, err := service.GetMainNodeID(OPCClient, *cfg)
-	if err != nil {
-		//TODO handle
-		log.Panic(err)
-	}
+		// Уведомление ConfigUpdater о изменении конфига
+		cfgCopy := *cfg
+		configUpdater.UpdateConfig(&cfgCopy, newConfig)
+	}()
 
-	var nodes []models.NodeDef
-	// Получение всех внутренних нод по айдишнику главной
-	nodes, err = service.BrowseAllNodesFromHandler(OPCClient, mainNodeID)
-	if err != nil {
-		//TODO handle
-		log.Panic(err)
-	}
-
-	// Подписочки)))
-	//var subscriptionArray []*opcua.Subscription
-	//var subMap = make(map[uint32]*ua.NodeID)
-	notifyCh, subscriptionArray, subMap, err := service.SubscribeToNodes(ctx, OPCClient, *cfg, nodes)
-	defer service.CloseSubscriptions(ctx, subscriptionArray)
-	service.MonitorChanges(notifyCh, subMap)
+	// Ожидание завершения работы
+	select {}
 }
-
-//1. мейн разделить на две функции
-// Первая возращает смерженный канал
-// Вторая занимается чтением изменений в канале
-//2. Сделать маппинг хост - канал чтобы выполнять запросы на удаление ненужного станка
-//3. Реализовать тарантул коннекшен и отправку данных в него
-//4. Посмотреть в сторону записи в ноду значений для управления
