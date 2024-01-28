@@ -1,0 +1,34 @@
+local utils = require('utils.utils')
+local http = require('http.server')
+local KpiRateHistory = {}
+-- tarantoolctl connect tarantoolAdmin:123@localhost:3303
+function KpiRateHistory.new()
+    local kpiRateHistory = box.schema.create_space('kpi_rate_history_v2', { engine = 'vinyl', format = {
+        { name = 'wh_id', type = 'integer', is_nullable = false },
+        { name = 'prodtype_code', type = 'string', is_nullable = false },
+        { name = 'dt', type = 'integer', is_nullable = false },
+        { name = 'rate', type = 'number', is_nullable = false },
+        { name = 'price_percent', type = 'number', is_nullable = true },
+        { name = 'ch_employee_id', type = 'integer', is_nullable = false },
+        { name = 'start_dt', type = 'integer', is_nullable = false },
+    }, if_not_exists = true, field_count = 7, is_sync = true })
+
+
+    kpiRateHistory:create_index('primary', {
+        type = 'tree',
+        parts = { 'wh_id', 'prodtype_code', 'dt' },
+        unique = true,
+        if_not_exists = true
+    })
+    local functionName = "ping_v2"
+    server:route({ path = 'api/'.. functionName, method = 'GET' }, function()
+        return utils.responseRaw(1+1)
+    end)
+    local res = {}
+    res.status = 200
+    res.headers = { ['Content-Type'] = 'text/plain' }
+    res.body = 'Hello, world!'
+    return res
+end
+
+return KpiRateHistory
