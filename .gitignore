@@ -17,9 +17,11 @@
 # Dependency directories (remove the comment below to include it)
 # vendor/
 *.xlog
+# Go workspace file
+go.work
+
+# all tarantool data
 *.snap
 *.xml
 *.iml
 .idea
-# Go workspace file
-go.work
