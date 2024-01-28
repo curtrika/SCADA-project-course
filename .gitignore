@@ -20,5 +20,6 @@
 *.snap
 *.xml
 *.iml
+.idea
 # Go workspace file
 go.work
