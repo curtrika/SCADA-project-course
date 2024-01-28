@@ -7,7 +7,7 @@ import (
 	"log"
 )
 
-func getAllFoldersFromServer(client *opcua.Client, displayName string) (*ua.ExpandedNodeID, error) {
+func GetAllFoldersFromServer(client *opcua.Client, displayName string) (*ua.ExpandedNodeID, error) {
 	// Создание запроса на чтение всех узлов
 	ctx := context.Background()
 	request := &ua.BrowseRequest{
