@@ -6,9 +6,10 @@ function Configs.new()
     local configs = box.schema.create_space('configs', { engine = 'vinyl', format = {
         { name = 'url_server', type = 'string', is_nullable = false },
         { name = 'process_name', type = 'string', is_nullable = false },
-        { name = 'log_name_server', type = 'string', is_nullable = false },
-        { name = 'password_server', type = 'string', is_nullable = false },
+        { name = 'log_name_server', type = 'string', is_nullable = true },
+        { name = 'password_server', type = 'string', is_nullable = true },
         { name = 'machine_name', type = 'string', is_nullable = false },
+        { name = 'mode_basic', type = 'bool', is_nullable = false }
     }, if_not_exists = true, field_count = 5, is_sync = true })
 
     configs:create_index('primary', {
@@ -28,6 +29,7 @@ function Configs.GetAllConfigs()
             log_name_server = item.log_name_server,
             password_server = item.password_server,
             machine_name = item.machine_name,
+            mode_basic = item.mode_basic
         })
     end
     return utils.responseRaw(out)
@@ -53,7 +55,7 @@ function Configs.DeleteConfig(request)
     end
 end
 
---- @param request {url_server_old: string, machine_name_old: string, url_server: string, machine_name: string, log_name_server: string, password_server: string, process_name: string}
+--- @param request {url_server_old: string, machine_name_old: string, url_server: string, machine_name: string, log_name_server: string, password_server: string, process_name: string, mode_basic: string}
 function Configs.ChangeConfig(request)
     local req = request:json()
     local url_server_old = req.url_server
@@ -67,17 +69,28 @@ function Configs.ChangeConfig(request)
     local config_for_change = box.space.configs:get { url_server_old, machine_name_old }
     if config_for_change == nil or #config_for_change == 0 then
         return utils.responseError("config not found", 404)
-    else
-        local log_name = req.log_name_server
-        local password = req.password_server
-        local process = req.process_name
-        local url_server = req.url_server
-        local machine_name = req.machine_name
+    end
+    local log_name = req.log_name_server
+    local password = req.password_server
+    local process = req.process_name
+    local url_server = req.url_server
+    local machine_name = req.machine_name
+    local mode = req.mode_basic
+    if mode == nil then
+        mode = config_for_change.mode_basic
+    end
+    if mode == true then
         if log_name == nil then
             log_name = config_for_change.log_name_server
         end
         if password == nil then
             password = config_for_change.password
+        end
+        if log_name == nil or password == nil then
+            return utils.responseError("empty log_name_server or password_server for mode_basic = true", 402)
+        else
+            log_name = nil
+            password = nil
         end
         if url_server == nil then
             url_server = config_for_change.url_server
@@ -102,6 +115,49 @@ function Configs.ChangeConfig(request)
             return utils.responseRaw(nil)
         end
     end
+end
+
+--- @param request {url_server: string, machine_name: string, log_name_server: string, password_server: string, process_name: string, mode_basic: string}
+function Configs.AddConfig(request)
+    local req = request:json()
+    local url_server = req.url_server
+    local mode = req.mode_basic
+    local machine_name = req.machine_name
+    local log_name = req.log_name_server
+    local password = req.password_server
+    local process = req.process_name
+    if url_server == nil or #url_server == 0 then
+        return utils.responseError("empty url_server", 402)
+    end
+    if machine_name == nil or #machine_name == 0 then
+        return utils.responseError("empty machine_name", 402)
+    end
+    if mode == nil then
+        return utils.responseError("empty mode_basic", 402)
+    end
+    if mode == true then
+        if log_name == nil or password == nil then
+            return utils.responseError("empty log_name_server or password_server for mode_basic = true", 402)
+        end
+    else
+        log_name = nil
+        password = nil
+    end
+    if process == nil or #process == 0 then
+        return utils.responseError("empty process_name", 402)
+    end
+    if box.space.processes:get { process } == nil then
+        return utils.responseError("process not found", 404)
+    end
+    box.space.configs:insert({
+        url_server,
+        process,
+        log_name,
+        password,
+        machine_name,
+        mode
+    })
+    return utils.responseRaw(nil)
 end
 
 return Configs
