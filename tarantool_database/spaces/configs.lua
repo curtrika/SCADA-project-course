@@ -160,4 +160,24 @@ function Configs.AddConfig(request)
     return utils.responseRaw(nil)
 end
 
+--- @param request {url_server: string, machine_name: string}
+function Configs.GetConfig(request)
+    local req = request:json()
+    local url_server = req.url_server
+    if url_server == nil or #url_server == 0 then
+        return utils.responseError("empty url_server", 402)
+    end
+    local machine_name = req.machine_name
+    if machine_name == nil or #machine_name == 0 then
+        return utils.responseError("empty machine_name", 402)
+    end
+    local config_for_delete = box.space.configs:get { url_server, machine_name }
+    if config_for_delete == nil or #config_for_delete == 0 then
+        return utils.responseError("config not found", 404)
+    else
+        box.space.configs:delete(config_for_delete)
+        return utils.responseRaw(nil)
+    end
+end
+
 return Configs
