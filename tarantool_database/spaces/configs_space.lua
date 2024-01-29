@@ -105,9 +105,6 @@ function ConfigsSpace.ChangeConfig(request)
     if box.space.processes:get { process } == nil then
         return utils.responseError("process not found", 404)
     else
-        log.info("ГОВНО ИЗ ЖОПЫ БЛЯДЬ" .. url_server .. machine_name)
-        --log.info("ГОВНО ИЗ ЖОПЫ БЛЯДЬ_2" .. box.space.configs_space:get{ url_server, machine_name } )
-        --log.info("ГОВНО ИЗ ЖОПЫ БЛЯДЬ_3" .. box.space.configs_space:get{ url_server, machine_name }~=nil )
         if box.space.configs_space:get { url_server, machine_name } ~= nil then
             return utils.responseError("duplicate config", 402)
         end
