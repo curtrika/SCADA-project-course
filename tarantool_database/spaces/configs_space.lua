@@ -1,18 +1,18 @@
 local utils = require('utils.utils')
+local log = require('log')
+local ConfigsSpace = {}
 
-local Configs = {}
-
-function Configs.new()
-    local configs = box.schema.create_space('configs', { engine = 'vinyl', format = {
+function ConfigsSpace.new()
+    local configs_space = box.schema.create_space('configs_space', { engine = 'vinyl', format = {
         { name = 'url_server', type = 'string', is_nullable = false },
         { name = 'process_name', type = 'string', is_nullable = false },
         { name = 'log_name_server', type = 'string', is_nullable = true },
         { name = 'password_server', type = 'string', is_nullable = true },
         { name = 'machine_name', type = 'string', is_nullable = false },
-        { name = 'mode_basic', type = 'bool', is_nullable = false }
-    }, if_not_exists = true, field_count = 5, is_sync = true })
+        { name = 'mode_basic', type = 'boolean', is_nullable = false }
+    }, if_not_exists = true, field_count = 6, is_sync = true })
 
-    configs:create_index('primary', {
+    configs_space:create_index('primary', {
         type = 'tree',
         parts = { 'url_server', 'machine_name' },
         unique = true,
@@ -20,9 +20,9 @@ function Configs.new()
     })
 end
 
-function Configs.GetAllConfigs()
+function ConfigsSpace.GetAllConfigs()
     local out = {}
-    for _, item in box.space.configs.index.primary:pairs({}, { full_scan = true }) do
+    for _, item in box.space.configs_space.index.primary:pairs({}, { full_scan = true }) do
         table.insert(out, {
             url_server = item.url_server,
             process_name = item.process_name,
@@ -36,7 +36,7 @@ function Configs.GetAllConfigs()
 end
 
 --- @param request {url_server: string, machine_name: string}
-function Configs.DeleteConfig(request)
+function ConfigsSpace.DeleteConfig(request)
     local req = request:json()
     local url_server = req.url_server
     if url_server == nil or #url_server == 0 then
@@ -46,19 +46,19 @@ function Configs.DeleteConfig(request)
     if machine_name == nil or #machine_name == 0 then
         return utils.responseError("empty machine_name", 402)
     end
-    local config_for_delete = box.space.configs:get { url_server, machine_name }
+    local config_for_delete = box.space.configs_space:get { url_server, machine_name }
     if config_for_delete == nil or #config_for_delete == 0 then
         return utils.responseError("config not found", 404)
     else
-        box.space.configs:delete(config_for_delete)
+        box.space.configs_space:delete(config_for_delete)
         return utils.responseRaw(nil)
     end
 end
 
 --- @param request {url_server_old: string, machine_name_old: string, url_server: string, machine_name: string, log_name_server: string, password_server: string, process_name: string, mode_basic: string}
-function Configs.ChangeConfig(request)
+function ConfigsSpace.ChangeConfig(request)
     local req = request:json()
-    local url_server_old = req.url_server
+    local url_server_old = req.url_server_old
     if url_server_old == nil or #url_server_old == 0 then
         return utils.responseError("empty url_server_old", 402)
     end
@@ -66,7 +66,7 @@ function Configs.ChangeConfig(request)
     if machine_name_old == nil or #machine_name_old == 0 then
         return utils.responseError("empty machine_name_old", 402)
     end
-    local config_for_change = box.space.configs:get { url_server_old, machine_name_old }
+    local config_for_change = box.space.configs_space:get { url_server_old, machine_name_old }
     if config_for_change == nil or #config_for_change == 0 then
         return utils.responseError("config not found", 404)
     end
@@ -88,37 +88,44 @@ function Configs.ChangeConfig(request)
         end
         if log_name == nil or password == nil then
             return utils.responseError("empty log_name_server or password_server for mode_basic = true", 402)
-        else
-            log_name = nil
-            password = nil
         end
-        if url_server == nil then
-            url_server = config_for_change.url_server
+    else
+        log_name = nil
+        password = nil
+    end
+    if url_server == nil then
+        url_server = config_for_change.url_server
+    end
+    if machine_name == nil then
+        machine_name = config_for_change.machine_name
+    end
+    if process == nil then
+        process = config_for_change.process_name
+    end
+    if box.space.processes:get { process } == nil then
+        return utils.responseError("process not found", 404)
+    else
+        log.info("ГОВНО ИЗ ЖОПЫ БЛЯДЬ" .. url_server .. machine_name)
+        --log.info("ГОВНО ИЗ ЖОПЫ БЛЯДЬ_2" .. box.space.configs_space:get{ url_server, machine_name } )
+        --log.info("ГОВНО ИЗ ЖОПЫ БЛЯДЬ_3" .. box.space.configs_space:get{ url_server, machine_name }~=nil )
+        if box.space.configs_space:get { url_server, machine_name } ~= nil then
+            return utils.responseError("duplicate config", 402)
         end
-        if machine_name == nil then
-            machine_name = config_for_change.machine_name
-        end
-        if process == nil then
-            process = config_for_change.process_name
-        end
-        if box.space.processes:get { process } == nil then
-            return utils.responseError("process not found", 404)
-        else
-            box.space.configs:delete(config_for_change)
-            box.space.configs:insert({
-                url_server,
-                process,
-                log_name,
-                password,
-                machine_name,
-            })
-            return utils.responseRaw(nil)
-        end
+        box.space.configs_space:delete({ req.url_server_old, req.machine_name_old })
+        box.space.configs_space:insert({
+            url_server,
+            process,
+            log_name,
+            password,
+            machine_name,
+            mode
+        })
+        return utils.responseRaw(nil)
     end
 end
 
 --- @param request {url_server: string, machine_name: string, log_name_server: string, password_server: string, process_name: string, mode_basic: string}
-function Configs.AddConfig(request)
+function ConfigsSpace.AddConfig(request)
     local req = request:json()
     local url_server = req.url_server
     local mode = req.mode_basic
@@ -149,7 +156,11 @@ function Configs.AddConfig(request)
     if box.space.processes:get { process } == nil then
         return utils.responseError("process not found", 404)
     end
-    box.space.configs:insert({
+    if box.space.configs_space:get { url_server, machine_name } ~= nil then
+        return utils.responseError("duplicate config", 402)
+    end
+    box.begin()
+    box.space.configs_space:insert({
         url_server,
         process,
         log_name,
@@ -157,11 +168,12 @@ function Configs.AddConfig(request)
         machine_name,
         mode
     })
+    box.commit()
     return utils.responseRaw(nil)
 end
 
 --- @param request {url_server: string, machine_name: string}
-function Configs.GetConfig(request)
+function ConfigsSpace.GetConfig(request)
     local req = request:json()
     local url_server = req.url_server
     if url_server == nil or #url_server == 0 then
@@ -171,13 +183,13 @@ function Configs.GetConfig(request)
     if machine_name == nil or #machine_name == 0 then
         return utils.responseError("empty machine_name", 402)
     end
-    local config_for_delete = box.space.configs:get { url_server, machine_name }
+    local config_for_delete = box.space.configs_space:get { url_server, machine_name }
     if config_for_delete == nil or #config_for_delete == 0 then
         return utils.responseError("config not found", 404)
     else
-        box.space.configs:delete(config_for_delete)
+        box.space.configs_space:delete(config_for_delete)
         return utils.responseRaw(nil)
     end
 end
 
-return Configs
+return ConfigsSpace

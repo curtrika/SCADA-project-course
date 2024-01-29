@@ -2,7 +2,8 @@ local isProd, auth_helper = pcall(require, "prod_auth")
 local log = require("log")
 local metrics = require('metrics')
 local utils = require('utils.utils')
-
+local configsSpace = require('spaces.configs_space')
+local processes = require('spaces.processes')
 log.info("isProd %s", isProd)
 
 if isProd == false then
@@ -49,7 +50,8 @@ local function init()
     metrics.set_global_labels({ alias = os.getenv("NodeID") })
     metrics.enable_default_metrics()
     --create spaces
-    --test.new()
+    configsSpace.new()
+    processes.new()
 end
 
 init()
@@ -154,9 +156,16 @@ httpd = require('http.server')
 server = httpd.new('0.0.0.0', 8080, {
     display_errors = true
 })
---test
+server:route({ path = '/api/ping', method = 'GET' }, metrics.http_middleware.v1(ping, collector))
+server:route({ path = '/api/cluster_info', method = 'GET' }, metrics.http_middleware.v1(cluster_info, collector))
+--config
+server:route({ path = '/api/config/get_all_config', method = 'GET' },metrics.http_middleware.v1(configsSpace.GetAllConfigs, collector))
+server:route({ path = '/api/config/get_config', method = 'POST' },metrics.http_middleware.v1(configsSpace.GetConfig, collector))
+server:route({ path = '/api/config/delete_config', method = 'POST' },metrics.http_middleware.v1(configsSpace.DeleteConfig, collector))
+server:route({ path = '/api/config/change_config', method = 'POST' },metrics.http_middleware.v1(configsSpace.ChangeConfig, collector))
+server:route({ path = '/api/config/new_config', method = 'POST' },metrics.http_middleware.v1(configsSpace.AddConfig, collector))
 --server:route({ path = '/api/test', method = 'GET' },metrics.http_middleware.v1(kpiRatesHistory.new, collector))
---server:start()
+server:start()
 
 --Metric inner api
 local http_handler = require('metrics.plugins.prometheus').collect_http
