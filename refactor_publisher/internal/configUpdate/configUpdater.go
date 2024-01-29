@@ -30,7 +30,7 @@ func NewConfigUpdaterV2() *ConfigUpdater {
 	}
 }
 
-// AddConfigV2 добавляет новую конфигурацию.
+// AddConfig добавляет новую конфигурацию.
 func (cu *ConfigUpdater) AddConfig(newConfig *models.Config) {
 	OPCClient, err := client.SetupOPCUAConnection(*newConfig)
 	fmt.Println("Created new OPC client")
