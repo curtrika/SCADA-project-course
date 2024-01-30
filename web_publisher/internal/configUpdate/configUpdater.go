@@ -14,8 +14,6 @@ type ConfigUpdater struct {
 	sync.Mutex
 	OpcClients     map[string]*opcua.Client
 	CurrentConfigs map[string]*models.Config
-	SubNodes       map[string][]string
-	DoneCh         chan struct{}
 	ConfigUpdateCh chan struct{}
 	CancelFuncs    map[string]context.CancelFunc
 }
@@ -25,8 +23,6 @@ func NewConfigUpdaterV2() *ConfigUpdater {
 	return &ConfigUpdater{
 		OpcClients:     make(map[string]*opcua.Client),
 		CurrentConfigs: make(map[string]*models.Config),
-		SubNodes:       make(map[string][]string),
-		DoneCh:         make(chan struct{}),
 		ConfigUpdateCh: make(chan struct{}, 1),
 		CancelFuncs:    make(map[string]context.CancelFunc),
 	}
@@ -61,7 +57,6 @@ func (cu *ConfigUpdater) UpdateConfig(newCfg *models.Config) {
 
 	cu.Lock()
 	cu.OpcClients[endpoint] = OPCClient
-	cu.SubNodes[endpoint] = newCfg.NeedSubNodeDisplayName
 	cu.CurrentConfigs[endpoint] = newCfg
 	cu.ConfigUpdateCh <- struct{}{}
 	cu.Unlock()
@@ -78,7 +73,6 @@ func (cu *ConfigUpdater) AddConfig(cfgToAdd *models.Config) {
 	}
 
 	cu.OpcClients[endpoint] = OPCClient
-	cu.SubNodes[endpoint] = cfgToAdd.NeedSubNodeDisplayName
 	cu.CurrentConfigs[endpoint] = cfgToAdd
 	fmt.Println(cu.CurrentConfigs[endpoint])
 	cu.ConfigUpdateCh <- struct{}{}
@@ -95,8 +89,8 @@ func (cu *ConfigUpdater) DeleteConfig(endpoint string) {
 			logrus.Printf("Error closing client for host %s: %v", endpoint, err)
 		}
 		delete(cu.OpcClients, endpoint)
-		delete(cu.SubNodes, endpoint)
 	}
+	cu.ConfigUpdateCh <- struct{}{}
 }
 
 func (cu *ConfigUpdater) GetConfig(endpoint string) (*models.Config, error) {

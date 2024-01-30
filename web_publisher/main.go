@@ -96,10 +96,6 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	go processConfiguration(ctx, cfgUpdater)
 
-	//for endpoint := range cfgUpdater.CurrentConfigs {
-	//	go processData(ctx, cfgUpdater, endpoint)
-	//}
-	//processData(ctx, cfgUpdater, )
 	fmt.Println("waiting for shutdown")
 	utils.WaitForShutdown(cancel)
 	//ctx, cancel := context.WithCancel(context.Background())

@@ -39,3 +39,20 @@ func HandlerAddConfig(cfgUpdater *configUpdate.ConfigUpdater) func(c *gin.Contex
 		c.JSON(http.StatusOK, gin.H{"message": "Config updated successfully"})
 	}
 }
+
+func HandlerDeleteConfig(cfgUpdater *configUpdate.ConfigUpdater) func(c *gin.Context) {
+	return func(c *gin.Context) {
+		c.Writer.Header().Set("Content-Type", "application/json")
+
+		var data struct {
+			Endpoint string `json:"Endpoint"`
+		}
+		if err := c.ShouldBindJSON(&data); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		fmt.Println(data.Endpoint)
+		cfgUpdater.DeleteConfig(data.Endpoint)
+		c.JSON(http.StatusOK, gin.H{"message": "Config deleted successfully"})
+	}
+}

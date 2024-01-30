@@ -11,6 +11,8 @@ func StartAPI(configUpdater *configUpdate.ConfigUpdater) {
 
 	configGroup := router.Group("/config")
 	configGroup.POST("/update", HandleUpdateConfig(configUpdater))
+	configGroup.POST("/add", HandlerAddConfig(configUpdater))
+	configGroup.POST("/delete", HandlerDeleteConfig(configUpdater))
 	err := router.Run("localhost:8080")
 	if err != nil {
 		return
