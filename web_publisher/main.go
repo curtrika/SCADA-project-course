@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"github.com/sirupsen/logrus"
-	"log"
 	"web_publisher/internal/OPC"
 	"web_publisher/internal/api"
 	"web_publisher/internal/configUpdate"
@@ -85,12 +84,13 @@ func processData(ctx context.Context, cfgUpdater *configUpdate.ConfigUpdater, en
 
 func main() {
 	cfgUpdater := configUpdate.NewConfigUpdaterV2()
-	cfg, err := utils.ParseConfig("config.json")
-	if err != nil {
-		log.Fatalf("Error parsing initial configuration: %v", err)
-	}
-	// Установка начальной конфигурации
-	cfgUpdater.AddConfig(cfg)
+	//var cfg *models.Config
+	////cfg, err := utils.ParseConfig("config.json")
+	////if err != nil {
+	////	log.Fatalf("Error parsing initial configuration: %v", err)
+	////}
+	//// Установка начальной конфигурации
+	//cfgUpdater.AddConfig(cfg)
 	go api.StartAPI(cfgUpdater)
 	fmt.Println("Api started")
 	ctx, cancel := context.WithCancel(context.Background())

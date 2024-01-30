@@ -2,7 +2,6 @@ package utils
 
 import (
 	"context"
-	"fmt"
 	"github.com/AlexandrLevkovets/opcua"
 	"github.com/AlexandrLevkovets/opcua/ua"
 	"log"
@@ -30,7 +29,7 @@ func GetAllFoldersFromServer(client *opcua.Client, displayName string) (*ua.Expa
 		log.Fatal("Ошибка при выполнении запроса на чтение узлов:", err)
 		return nil, err
 	}
-	fmt.Println(response.Results)
+
 	// Поиск нужной папки
 	for _, result := range response.Results {
 		for _, reference := range result.References {

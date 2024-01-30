@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"github.com/AlexandrLevkovets/opcua"
 	"github.com/AlexandrLevkovets/opcua/ua"
 	"log"
@@ -39,13 +40,15 @@ func main() {
 	if err != nil {
 		log.Panic(err)
 	}
+	fmt.Println(nodeID)
 	var nodes []models.NodeDef
 	// Получение всех внутренних нод по айдишнику главной
 	nodes, err = utils.BrowseAllNodesFromHandler(client, nodeID.NodeID)
+	fmt.Println(nodes)
 	if err != nil {
 		log.Panic(err)
 	}
-	// Подписочки)))
+	//// Подписочки)))
 	var notifyChArray []<-chan *opcua.PublishNotificationData
 	var subscriptionArray []*opcua.Subscription
 	var subMap = make(map[uint32]*ua.NodeID)
