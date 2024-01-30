@@ -164,6 +164,12 @@ server:route({ path = '/api/config/get_config', method = 'POST' },metrics.http_m
 server:route({ path = '/api/config/delete_config', method = 'POST' },metrics.http_middleware.v1(configsSpace.DeleteConfig, collector))
 server:route({ path = '/api/config/change_config', method = 'POST' },metrics.http_middleware.v1(configsSpace.ChangeConfig, collector))
 server:route({ path = '/api/config/new_config', method = 'POST' },metrics.http_middleware.v1(configsSpace.AddConfig, collector))
+--process
+server:route({ path = '/api/process/get_all_processes', method = 'GET' },metrics.http_middleware.v1(processes.GetAllProcesses, collector))
+server:route({ path = '/api/process/get_process', method = 'POST' },metrics.http_middleware.v1(processes.GetProcess, collector))
+server:route({ path = '/api/process/delete_process', method = 'POST' },metrics.http_middleware.v1(processes.DeleteProcess, collector))
+server:route({ path = '/api/process/change_process', method = 'POST' },metrics.http_middleware.v1(processes.ChangeProcess, collector))
+server:route({ path = '/api/process/new_process', method = 'POST' },metrics.http_middleware.v1(processes.AddProcess, collector))
 --server:route({ path = '/api/test', method = 'GET' },metrics.http_middleware.v1(kpiRatesHistory.new, collector))
 server:start()
 
