@@ -42,7 +42,7 @@ end
 function check_equal_sizes(array1, array2, array3, array4, array5, array6)
     local size1 = #array1
 
-    for _, arr in ipairs({array2, array3, array4, array5, array6}) do
+    for _, arr in ipairs({ array2, array3, array4, array5, array6 }) do
         if #arr ~= size1 then
             return true -- Если хоть один массив имеет другой размер, возвращаем false
         end
@@ -63,25 +63,25 @@ function Processes.AddProcess(request)
     local value_up_accident = req.value_up_accident
     local value_down_accident = req.value_down_accident
     if process_name == nil then
-        return utils.responseError( "process_name is required", 402)
+        return utils.responseError("process_name is required", 402)
     end
     if box.space.processes:get { process_name } ~= nil then
-        return utils.responseError( "duplicate process_name", 402)
+        return utils.responseError("duplicate process_name", 402)
     end
     if browse_name_main_node == nil then
-        return utils.responseError( "browse_name_main_node is required", 402)
+        return utils.responseError("browse_name_main_node is required", 402)
     end
     if browse_name_sub_node == nil then
-        return utils.responseError( "browse_name_sub_node is required", 402)
+        return utils.responseError("browse_name_sub_node is required", 402)
     end
     if nodes_names == nil then
-        return utils.responseError( "nodes_names is required", 402)
+        return utils.responseError("nodes_names is required", 402)
     end
     if value_up_accident == nil or value_down_accident == nil or value_up_warning == nil or value_down_warning == nil then
-        return utils.responseError( "value_up_accident or value_down_accident or value_up_warning or value_down_warning is required", 402)
+        return utils.responseError("value_up_accident or value_down_accident or value_up_warning or value_down_warning is required", 402)
     end
     if check_equal_sizes(value_up_accident, value_down_warning, value_up_warning, value_down_accident, browse_name_sub_node, nodes_names) then
-        return utils.responseError( "value_up_warning, value_down_warning, value_up_accident, value_down_accident, browse_name_sub_node and nodes_names must have the same size", 402)
+        return utils.responseError("value_up_warning, value_down_warning, value_up_accident, value_down_accident, browse_name_sub_node and nodes_names must have the same size", 402)
     end
     box.space.processes:insert({
         process_name,
@@ -108,11 +108,11 @@ function Processes.ChangeProcess(request)
     local value_up_accident = req.value_up_accident
     local value_down_accident = req.value_down_accident
     if process_name == nil then
-        return utils.responseError( "process_name is required", 402)
+        return utils.responseError("process_name is required", 402)
     end
     local old_record = box.space.processes:get { process_name }
     if old_record == nil then
-        return utils.responseError( "not exist process_name", 402)
+        return utils.responseError("not exist process_name", 402)
     end
     if browse_name_main_node == nil then
         browse_name_main_node = old_record.browse_name_main_node
@@ -136,32 +136,29 @@ function Processes.ChangeProcess(request)
         value_down_warning = old_record.value_down_warning
     end
     if check_equal_sizes(value_up_accident, value_down_warning, value_up_warning, value_down_accident, browse_name_sub_node, nodes_names) then
-        return utils.responseError( "value_up_warning, value_down_warning, value_up_accident, value_down_accident, browse_name_sub_node and nodes_names must have the same size", 402)
+        return utils.responseError("value_up_warning, value_down_warning, value_up_accident, value_down_accident, browse_name_sub_node and nodes_names must have the same size", 402)
     end
     box.space.processes:update({
         process_name
-    }, {
-        browse_name_main_node,
-        browse_name_sub_node,
-        nodes_names,
-        value_up_warning,
-        value_down_warning,
-        value_up_accident,
-        value_down_accident
-    })
+    }, { { '=', 2, browse_name_main_node },
+         { '=', 3, browse_name_sub_node },
+         { '=', 4, nodes_names },
+         { '=', 5, value_up_warning },
+         { '=', 6, value_down_warning },
+         { '=', 7, value_up_accident },
+         { '=', 8, value_down_accident } })
     return utils.responseRaw(nil)
 end
-
 
 --- @param request {process_name: string}
 function Processes.DeleteProcess(request)
     local req = request:json()
     local process_name = req.process_name
     if process_name == nil then
-        return utils.responseError( "process_name is required", 402)
+        return utils.responseError("process_name is required", 402)
     end
-    if box.space.configs_space.index.process_name_idx:get{process_name} ~= nil then
-        return utils.responseError( "process_name is in use, first delete all configs with this process_name", 402)
+    if box.space.configs_space.index.process_name_idx:get { process_name } ~= nil then
+        return utils.responseError("process_name is in use, first delete all configs with this process_name", 402)
     end
     box.space.processes:delete { process_name }
     return utils.responseRaw(nil)
@@ -173,11 +170,11 @@ function Processes.GetProcess(request)
     local out = {}
     local process_name = req.process_name
     if process_name == nil then
-        return utils.responseError( "process_name is required", 402)
+        return utils.responseError("process_name is required", 402)
     end
     local process = box.space.processes:get { process_name }
     if process == nil then
-        return utils.responseError( "not exist process_name", 402)
+        return utils.responseError("not exist process_name", 402)
     end
     table.insert(out, {
         process_name = process.process_name,

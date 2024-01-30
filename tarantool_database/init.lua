@@ -4,6 +4,7 @@ local metrics = require('metrics')
 local utils = require('utils.utils')
 local configsSpace = require('spaces.configs_space')
 local processes = require('spaces.processes')
+local roles = require('spaces.roles')
 log.info("isProd %s", isProd)
 
 if isProd == false then
@@ -52,6 +53,7 @@ local function init()
     --create spaces
     configsSpace.new()
     processes.new()
+    roles.new()
 end
 
 init()
@@ -170,6 +172,12 @@ server:route({ path = '/api/process/get_process', method = 'POST' },metrics.http
 server:route({ path = '/api/process/delete_process', method = 'POST' },metrics.http_middleware.v1(processes.DeleteProcess, collector))
 server:route({ path = '/api/process/change_process', method = 'POST' },metrics.http_middleware.v1(processes.ChangeProcess, collector))
 server:route({ path = '/api/process/new_process', method = 'POST' },metrics.http_middleware.v1(processes.AddProcess, collector))
+--role
+server:route({ path = '/api/roles/get_all_roles', method = 'GET' },metrics.http_middleware.v1(roles.GetAllRoles, collector))
+server:route({ path = '/api/roles/add_role', method = 'POST' },metrics.http_middleware.v1(roles.AddRole, collector))
+server:route({ path = '/api/roles/delete_role', method = 'POST' },metrics.http_middleware.v1(roles.DeleteRole, collector))
+server:route({ path = '/api/roles/change_role', method = 'POST' },metrics.http_middleware.v1(roles.ChangeRole, collector))
+
 --server:route({ path = '/api/test', method = 'GET' },metrics.http_middleware.v1(kpiRatesHistory.new, collector))
 server:start()
 
