@@ -4,10 +4,24 @@ local Roles = {}
 
 function Roles.new()
     local roles = box.schema.create_space('roles', { engine = 'vinyl', format = {
+        { name = 'role_id', type = 'integer', is_nullable = false},
         { name = 'role_name', type = 'string', is_nullable = false },
-    }, if_not_exists = true, field_count = 1, is_sync = true })
+    }, if_not_exists = true, field_count = 2, is_sync = true })
+    box.schema.sequence.create('roles_seq', {
+        if_not_exists = true,
+        min = 1,
+        start = 1,
+        cache = 0
+    })
 
     roles:create_index('primary', {
+        type = 'tree',
+        parts = { 'role_id' },
+        sequence = 'roles_seq',
+        if_not_exists = true
+    })
+
+    roles:create_index('role_name_idx', {
         type = 'tree',
         parts = { 'role_name' },
         unique = true,
@@ -17,9 +31,9 @@ end
 
 function Roles.GetAllRoles()
     local out = {}
-    for _, item in box.space.roles.index.primary:pairs({}, { full_scan = true }) do
+    for _, item in box.space.roles:pairs({}, { full_scan = true }) do
         table.insert(out, {
-            role = item.role
+            role = item.role_name
         })
     end
     return utils.responseRaw(out)
@@ -29,10 +43,37 @@ end
 function Roles.AddRole(request)
     local req = request:json()
     local role = req.role
-    if box.space.roles.index.primary:get{role} ~= nil then
+    if box.space.roles.index.role_name_idx:get { role } ~= nil then
         return utils.responseError('Role already exists', 402)
     end
+    box.space.roles:insert { nil, role }
+    return utils.responseRaw(nil)
+end
 
+--- @param request {role: string}
+function Roles.DeleteRole(request)
+    local req = request:json()
+    local role = req.role
+    if box.space.roles.index.role_name_idx:get { role } == nil then
+        return utils.responseError('Role not exists', 402)
+    end
+    box.space.roles.index.role_name_idx:delete { role }
+    return utils.responseRaw(nil)
+end
+
+--- @param request {role_old: string, role:string}
+function Roles.ChangeRole(request)
+    local req = request:json()
+    local role = req.role
+    local role_old = req.role_old
+    if box.space.roles.index.role_name_idx:get { role_old } == nil then
+        return utils.responseError('Role not exists', 402)
+    end
+    if box.space.roles.index.role_name_idx:get { role } ~= nil then
+        return utils.responseError('Role already exists', 402)
+    end
+    box.space.roles.index.role_name_idx:update(role_old, {{'=',2,role}})
+    return utils.responseRaw(nil)
 end
 
 return Roles
