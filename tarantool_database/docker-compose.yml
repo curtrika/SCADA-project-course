@@ -1,0 +1,47 @@
+version: '3.9'
+
+services:
+  tarantool1:
+    image: tarantool/tarantool:2.11.2
+    restart: "always"
+    ports:
+      - "3303:3303"
+      - "8001:8080"
+      - "8011:8081"
+    volumes:
+      - ./data/tarantool1:/var/lib/tarantool
+      - ./config.yml:/etc/tarantool/config.yml
+      - .:/opt/tarantool/:ro
+    environment:
+      - NodeID=tarantool1
+    command: ["tarantool", "/opt/tarantool/init.lua"]
+
+  tarantool2:
+    image: tarantool/tarantool:2.11.2
+    restart: "always"
+    ports:
+      - "3304:3303"
+      - "8002:8080"
+      - "8012:8081"
+    volumes:
+      - ./data/tarantool2:/var/lib/tarantool
+      - ./config.yml:/etc/tarantool/config.yml
+      - .:/opt/tarantool/:ro
+    environment:
+      - NodeID=tarantool2
+    command: ["tarantool", "/opt/tarantool/init.lua"]
+
+  tarantool3:
+    image: tarantool/tarantool:2.11.2
+    restart: "always"
+    ports:
+      - "3305:3303"
+      - "8003:8080"
+      - "8013:8081"
+    volumes:
+      - ./data/tarantool3:/var/lib/tarantool
+      - ./config.yml:/etc/tarantool/config.yml
+      - .:/opt/tarantool/:ro
+    environment:
+      - NodeID=tarantool3
+    command: ["tarantool", "/opt/tarantool/init.lua"]

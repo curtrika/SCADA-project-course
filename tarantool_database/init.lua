@@ -1,0 +1,177 @@
+local isProd, auth_helper = pcall(require, "prod_auth")
+local log = require("log")
+local metrics = require('metrics')
+local utils = require('utils.utils')
+local configsSpace = require('spaces.configs_space')
+local processes = require('spaces.processes')
+log.info("isProd %s", isProd)
+
+if isProd == false then
+    auth_helper = {
+        auth = function()
+            box.schema.user.create('tarantoolAdmin', { password = '123', if_not_exists = true })
+            box.schema.user.grant('tarantoolAdmin', 'super', nil, nil, { if_not_exists = true })
+            -- Replication settings
+            box.schema.user.create('replicator', { password = '123', if_not_exists = true })
+            box.schema.user.grant('replicator', 'execute', 'role', 'replication', { if_not_exists = true })
+        end,
+        replication = {
+            'replicator:123@tarantool1:3303',
+            'replicator:123@tarantool2:3303',
+            'replicator:123@tarantool3:3303',
+        },
+        basicAuthApi = {
+            admin = "test",
+        }
+
+    }
+end
+
+---@class box
+---@field cfg {read-ahead:number}
+box.cfg {
+    listen = 3303;
+    --
+    vinyl_cache = 1024 * 1024 * 1024;
+    vinyl_memory = 1024 * 1024 * 1024;
+    --
+    replication_connect_quorum = 0,
+    replication_synchro_quorum = 2;
+    election_mode = 'candidate';
+    election_timeout = 0.5;
+    replication_timeout = 0.4;
+
+    replication = auth_helper.replication
+}
+
+local function init()
+    auth_helper.auth()
+
+    metrics.set_global_labels({ alias = os.getenv("NodeID") })
+    metrics.enable_default_metrics()
+    --create spaces
+    configsSpace.new()
+    processes.new()
+end
+
+init()
+
+local function tasks()
+    local fiber = require('fiber')
+    local function checkLeader()
+        fiber.sleep(1)
+        while true do
+            local info = box.info;
+            if info.ro and info.election.state == 'leader' then
+                box.cfg { election_mode = 'voter' };
+                fiber.sleep(1)
+                box.cfg {
+                    election_mode = 'candidate';
+                    read_only = false;
+                };
+                log.info('setup leader')
+            end
+            fiber.sleep(1);
+        end
+    end
+    leaderWorker = fiber.create(checkLeader);
+    leaderWorker:name("checkLeader")
+end
+
+tasks()
+
+
+local function ping()
+    return {
+        status = 200,
+        body = box.info().election.state
+    }
+end
+
+local function cluster_info()
+    local info = box.info()
+    return utils.response({
+        node_id = info.id;
+        state = info.election.state;
+        leader_id = info.election.leader;
+    })
+end
+
+local function box_snapshot()
+    box.snapshot()
+    return {
+        status = 204
+    }
+end
+
+local collector = metrics.http_middleware.build_default_collector('summary')
+
+local digest = require('digest')
+
+function basicAuthHandler(nextHandler, checkMap)
+    return function (req)
+        if checkMap ~= nil then
+            local authorization = req.headers.authorization
+            if not authorization then
+                return {
+                    status = 401
+                }
+            end
+
+            local userpass_b64 = authorization:match("Basic%s+(.*)")
+            if not userpass_b64 then
+                return {
+                    status = 401
+                }
+            end
+
+            local userpass = digest.base64_decode(userpass_b64)
+            if not userpass then
+                return {
+                    status = 401
+                }
+            end
+
+            local username, password = userpass:match("([^:]*):(.*)")
+            if not (username and password) then
+                return {
+                    headers = { ['content-type'] = 'application/json' },
+                    status = 401
+                }
+            end
+
+            if checkMap[username] ~= password then
+                return {
+                    status = 401
+                }
+            end
+        end
+
+        return nextHandler(req)
+    end
+end
+
+
+httpd = require('http.server')
+server = httpd.new('0.0.0.0', 8080, {
+    display_errors = true
+})
+server:route({ path = '/api/ping', method = 'GET' }, metrics.http_middleware.v1(ping, collector))
+server:route({ path = '/api/cluster_info', method = 'GET' }, metrics.http_middleware.v1(cluster_info, collector))
+--config
+server:route({ path = '/api/config/get_all_config', method = 'GET' },metrics.http_middleware.v1(configsSpace.GetAllConfigs, collector))
+server:route({ path = '/api/config/get_config', method = 'POST' },metrics.http_middleware.v1(configsSpace.GetConfig, collector))
+server:route({ path = '/api/config/delete_config', method = 'POST' },metrics.http_middleware.v1(configsSpace.DeleteConfig, collector))
+server:route({ path = '/api/config/change_config', method = 'POST' },metrics.http_middleware.v1(configsSpace.ChangeConfig, collector))
+server:route({ path = '/api/config/new_config', method = 'POST' },metrics.http_middleware.v1(configsSpace.AddConfig, collector))
+--server:route({ path = '/api/test', method = 'GET' },metrics.http_middleware.v1(kpiRatesHistory.new, collector))
+server:start()
+
+--Metric inner api
+local http_handler = require('metrics.plugins.prometheus').collect_http
+local systemPort = httpd.new('0.0.0.0', 8081)
+systemPort:route({ path = '/api/box_snapshot', method = 'GET' }, metrics.http_middleware.v1(box_snapshot, collector))
+systemPort:route({ path = '/metrics', method = 'GET' }, function()
+    return http_handler()
+end)
+systemPort:start()
