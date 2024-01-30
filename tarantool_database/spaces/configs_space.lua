@@ -18,6 +18,12 @@ function ConfigsSpace.new()
         unique = true,
         if_not_exists = true
     })
+    configs_space:create_index('process_name_idx', {
+        type = 'tree',
+        parts = { 'process_name' },
+        unique = false,
+        if_not_exists = true
+    })
 end
 
 function ConfigsSpace.GetAllConfigs()
