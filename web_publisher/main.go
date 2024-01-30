@@ -49,12 +49,10 @@ func processData(ctx context.Context, cfgUpdater *configUpdate.ConfigUpdater, en
 	currCfg := cfgUpdater.CurrentConfigs[endpoint]
 	cfgUpdater.Unlock()
 
-	// Основная логика обработки данных
 	for {
 		// Проверяем ctx.Done() для возможности отмены выполнения
 		select {
 		case <-ctx.Done():
-			// Выходим из цикла, если горутина отменена
 			return
 		default:
 			fmt.Printf("Current config: %+v\n", currCfg)

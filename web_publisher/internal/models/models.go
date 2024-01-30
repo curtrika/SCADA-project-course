@@ -36,3 +36,17 @@ type Config struct {
 	NeedNodeDisplayName    string   `json:"NeedNodeDisplayName"`
 	NeedSubNodeDisplayName []string `json:"NeedSubNodeDisplayName"`
 }
+
+type ConfigSpace struct {
+	ServerURL      string `json:"url_server"`
+	ProcessName    string `json:"process_name"`
+	MachineName    string `json:"machine_name"`
+	ServerLogName  string `json:"log_name_server"`
+	ServerPassword string `json:"password_server"`
+	BasicMode      string `json:"mode_basic"`
+}
+
+type ProcessConfig struct {
+	BrowseNameMainNode string   `json:"browse_name_main_node"`
+	BrowseNameSubNodes []string `json:"browse_name_sub_node"`
+}

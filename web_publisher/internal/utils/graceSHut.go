@@ -8,6 +8,11 @@ import (
 	"sync"
 )
 
+// graceful shutdown doesn't work correctly
+// look for data race: 60, 42 lines
+//panic: send on closed channel
+
+// WaitForShutdown func for make a graceful shutdown for test
 func WaitForShutdown(cancel context.CancelFunc) {
 	// Ожидание сигнала завершения (например, Ctrl+C)
 	shutdownCh := make(chan struct{})
@@ -54,7 +59,6 @@ func waitForSignal(signalCh chan struct{}) {
 func handleSignal() {
 	// Обработка сигнала завершения (например, Ctrl+C)
 	c := make(chan os.Signal, 1)
-
 	signal.Notify(c, os.Interrupt)
 	<-c
 	close(c)

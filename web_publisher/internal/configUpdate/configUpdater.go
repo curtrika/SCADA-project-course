@@ -18,7 +18,6 @@ type ConfigUpdater struct {
 	CancelFuncs    map[string]context.CancelFunc
 }
 
-// NewConfigUpdaterV2 создает новый экземпляр ConfigUpdaterV2.
 func NewConfigUpdaterV2() *ConfigUpdater {
 	return &ConfigUpdater{
 		OpcClients:     make(map[string]*opcua.Client),
