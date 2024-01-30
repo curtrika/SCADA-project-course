@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"fmt"
+	"github.com/gin-gonic/gin"
 	"github.com/sirupsen/logrus"
 	"log"
+	api_client "refactor_publisher/internal/api/client"
 	"refactor_publisher/internal/configUpdate"
 	"refactor_publisher/internal/models"
 	"refactor_publisher/internal/service"
@@ -51,6 +53,22 @@ func processData(ctx context.Context, cfgUpdater *configUpdate.ConfigUpdater, en
 			// Завершение работы при отмене контекста
 			return
 		}
+	}
+}
+
+func startPublisher(cfgUpdater *configUpdate.ConfigUpdater) {
+
+}
+
+func startAPI(configUpdater *configUpdate.ConfigUpdater) {
+	gin.SetMode(gin.ReleaseMode)
+	router := gin.Default()
+
+	configGroup := router.Group("/config")
+	configGroup.POST("/update", api_client.HandleUpdateConfig(configUpdater))
+	err := router.Run("locahost:8080")
+	if err != nil {
+		return
 	}
 }
 

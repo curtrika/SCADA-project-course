@@ -1,0 +1,126 @@
+package configUpdate
+
+import (
+	"context"
+	"fmt"
+	"github.com/AlexandrLevkovets/opcua"
+	"github.com/sirupsen/logrus"
+	"sync"
+	opc_client "web_publisher/internal/OPC"
+	"web_publisher/internal/models"
+)
+
+type ConfigUpdater struct {
+	sync.Mutex
+	OpcClients     map[string]*opcua.Client
+	CurrentConfigs map[string]*models.Config
+	SubNodes       map[string][]string
+	DoneCh         chan struct{}
+	ConfigUpdateCh chan struct{}
+	CancelFuncs    map[string]context.CancelFunc
+}
+
+// NewConfigUpdaterV2 создает новый экземпляр ConfigUpdaterV2.
+func NewConfigUpdaterV2() *ConfigUpdater {
+	return &ConfigUpdater{
+		OpcClients:     make(map[string]*opcua.Client),
+		CurrentConfigs: make(map[string]*models.Config),
+		SubNodes:       make(map[string][]string),
+		DoneCh:         make(chan struct{}),
+		ConfigUpdateCh: make(chan struct{}, 1),
+		CancelFuncs:    make(map[string]context.CancelFunc),
+	}
+}
+
+func (cu *ConfigUpdater) UpdateConfig(newCfg *models.Config) {
+	fmt.Printf("GOT CONFIG: %v", newCfg)
+	endpoint := newCfg.Endpoint
+	fmt.Println(cu.CurrentConfigs[endpoint])
+	if _, exists := cu.CurrentConfigs[endpoint]; !exists {
+		logrus.Warnf("No config with such endpoint: %v", endpoint)
+	}
+
+	cu.cancelExistingGoroutine(endpoint)
+
+	OPCClient := cu.OpcClients[endpoint]
+	err := opc_client.CloseClient(context.Background(), OPCClient)
+	if err != nil {
+		logrus.Warnf("can't close connection to OPC UA, err: %v", err)
+	}
+
+	// Знаю,что код ниже будет повторять AddConfig. Однако сделано так, чтобы
+	// избежать гонки и конфликтов с мьютексом
+	OPCClient, err = opc_client.SetupOPCUAConnection(*newCfg)
+	if err != nil {
+		logrus.Warnf("can't setup connection to OPC UA, err: %v", err)
+	}
+
+	// Создаем новый контекст и связываем его с каналом отмены
+	_, cancel := context.WithCancel(context.Background())
+	cu.addCancelFunc(endpoint, cancel)
+
+	cu.Lock()
+	cu.OpcClients[endpoint] = OPCClient
+	cu.SubNodes[endpoint] = newCfg.NeedSubNodeDisplayName
+	cu.CurrentConfigs[endpoint] = newCfg
+	cu.ConfigUpdateCh <- struct{}{}
+	cu.Unlock()
+}
+
+func (cu *ConfigUpdater) AddConfig(cfgToAdd *models.Config) {
+	cu.Lock()
+	defer cu.Unlock()
+
+	endpoint := cfgToAdd.Endpoint
+	OPCClient, err := opc_client.SetupOPCUAConnection(*cfgToAdd)
+	if err != nil {
+		logrus.Warnf("can't setup connection to OPC UA, err: %v", err)
+	}
+
+	cu.OpcClients[endpoint] = OPCClient
+	cu.SubNodes[endpoint] = cfgToAdd.NeedSubNodeDisplayName
+	cu.CurrentConfigs[endpoint] = cfgToAdd
+	fmt.Println(cu.CurrentConfigs[endpoint])
+	cu.ConfigUpdateCh <- struct{}{}
+}
+
+func (cu *ConfigUpdater) DeleteConfig(endpoint string) {
+	cu.Lock()
+	defer cu.Unlock()
+
+	delete(cu.CurrentConfigs, endpoint)
+	if OPCClient, exists := cu.OpcClients[endpoint]; exists {
+		err := opc_client.CloseClient(context.Background(), OPCClient)
+		if err != nil {
+			logrus.Printf("Error closing client for host %s: %v", endpoint, err)
+		}
+		delete(cu.OpcClients, endpoint)
+		delete(cu.SubNodes, endpoint)
+	}
+}
+
+func (cu *ConfigUpdater) GetConfig(endpoint string) (*models.Config, error) {
+	cu.Lock()
+	defer cu.Unlock()
+	if currCfg, exists := cu.CurrentConfigs[endpoint]; exists {
+		return currCfg, nil
+	}
+
+	return nil, fmt.Errorf("no such config for this endpoint %s", endpoint)
+}
+
+func (cu *ConfigUpdater) addCancelFunc(endpoint string, cancel context.CancelFunc) {
+	cu.Lock()
+	defer cu.Unlock()
+	cu.CancelFuncs[endpoint] = cancel
+}
+func (cu *ConfigUpdater) cancelExistingGoroutine(endpoint string) {
+	cu.Lock()
+	defer cu.Unlock()
+	if cancel, exists := cu.CancelFuncs[endpoint]; exists {
+		// Отменяем выполнение существующей горутины
+		cancel()
+		// Удаляем отмененную функцию из карты
+		delete(cu.CancelFuncs, endpoint)
+	}
+}

@@ -31,66 +31,70 @@ func NewConfigUpdaterV2() *ConfigUpdater {
 }
 
 // AddConfig добавляет новую конфигурацию.
-func (cu *ConfigUpdater) AddConfig(newConfig *models.Config) {
-	OPCClient, err := client.SetupOPCUAConnection(*newConfig)
-	fmt.Println("Created new OPC client")
+func (cu *ConfigUpdater) UpdateConfig(newCfg *models.Config) {
+
+	endpoint := newCfg.Endpoint
+	if _, exists := cu.CurrentConfigs[endpoint]; !exists {
+		logrus.Warnf("No config with such endpoint: %v", endpoint)
+	}
+
+	OPCClient := cu.OpcClients[endpoint]
+	err := client.CloseClient(context.Background(), OPCClient)
 	if err != nil {
-		logrus.Panicf("can't setup conn to OPCUA, err:%v", err)
+		logrus.Warnf("can't close connection to OPC UA, err: %v", err)
+	}
+
+	// Знаю,что код ниже будет повторять AddConfig. Однако сделано так, чтобы
+	// избежать гонки и конфликтов с мьютексом
+	OPCClient, err = client.SetupOPCUAConnection(*newCfg)
+	if err != nil {
+		logrus.Warnf("can't setup connection to OPC UA, err: %v", err)
 	}
 	cu.Lock()
-	cu.CurrentConfigs[newConfig.Endpoint] = newConfig
-	cu.OpcClients[newConfig.Endpoint] = OPCClient
-	cu.SubNodes[newConfig.Endpoint] = newConfig.NeedSubNodeDisplayName
-	cu.updateHostsMap()
+	cu.OpcClients[endpoint] = OPCClient
+	cu.SubNodes[endpoint] = newCfg.NeedSubNodeDisplayName
+	cu.CurrentConfigs[endpoint] = newCfg
+	cu.ConfigUpdateCh <- struct{}{}
 	cu.Unlock()
 }
 
-// UpdateConfigV2 обновляет конфигурацию.
-func (cu *ConfigUpdater) UpdateConfig(oldConfig, newConfig *models.Config) {
-	endPoint := oldConfig.Endpoint
-	fmt.Printf("Old config V2: %+v\n\nNew config V2:%+v\n\n", oldConfig, newConfig)
-
+func (cu *ConfigUpdater) AddConfig(cfgToAdd *models.Config) {
 	cu.Lock()
-	currCfg, exists := cu.CurrentConfigs[endPoint]
-	if !exists {
-		logrus.Panicf("no such config for this endpoint: %v", endPoint)
-		cu.Unlock()
-		return
+	defer cu.Unlock()
+
+	endpoint := cfgToAdd.Endpoint
+	OPCClient, err := client.SetupOPCUAConnection(*cfgToAdd)
+	if err != nil {
+		logrus.Warnf("can't setup connection to OPC UA, err: %v", err)
 	}
 
-	if currCfg.Endpoint != newConfig.Endpoint {
-		cu.Unlock()
-		cu.UpdateHost(oldConfig, newConfig)
-		return
-	}
-
-	cu.UpdateNodes(oldConfig, newConfig)
-	cu.CurrentConfigs[oldConfig.Endpoint] = newConfig
-	cu.Unlock()
-
-	// Отправляем уведомление в канал о изменении конфигурации
+	cu.OpcClients[endpoint] = OPCClient
+	cu.SubNodes[endpoint] = cfgToAdd.NeedSubNodeDisplayName
+	cu.CurrentConfigs[endpoint] = cfgToAdd
 	cu.ConfigUpdateCh <- struct{}{}
 }
 
-func (cu *ConfigUpdater) UpdateHost(oldConfig, newConfig *models.Config) {
-	fmt.Printf("got hosts to update V2: %v, %v\n", oldConfig.Endpoint, newConfig.Endpoint)
-	fmt.Printf("client to close conn V2: %v\n", cu.OpcClients[oldConfig.Endpoint])
-	err := client.CloseClient(context.Background(), cu.OpcClients[oldConfig.Endpoint])
-	if err != nil {
-		logrus.Panicf("can't close client connection, err: %v", err)
-	}
+func (cu *ConfigUpdater) DeleteConfig(endpoint string) {
+	cu.Lock()
+	defer cu.Unlock()
 
-	cu.AddConfig(newConfig)
+	delete(cu.CurrentConfigs, endpoint)
+	if OPCClient, exists := cu.OpcClients[endpoint]; exists {
+		err := client.CloseClient(context.Background(), OPCClient)
+		if err != nil {
+			logrus.Printf("Error closing client for host %s: %v", endpoint, err)
+		}
+		delete(cu.OpcClients, endpoint)
+		delete(cu.SubNodes, endpoint)
+	}
 }
 
-func (cu *ConfigUpdater) UpdateNodes(oldConfig, newConfig *models.Config) {
-	newNodes := newConfig.NeedSubNodeDisplayName
-	cu.SubNodes[oldConfig.Endpoint] = newNodes
-}
-
-func (cu *ConfigUpdater) updateHostsMap() {
-	cu.SubNodes = make(map[string][]string)
-	for _, config := range cu.CurrentConfigs {
-		cu.SubNodes[config.Endpoint] = config.NeedSubNodeDisplayName
+func (cu *ConfigUpdater) GetConfig(endpoint string) (*models.Config, error) {
+	cu.Lock()
+	defer cu.Unlock()
+	if currCfg, exists := cu.CurrentConfigs[endpoint]; exists {
+		return currCfg, nil
 	}
+
+	return nil, fmt.Errorf("no such config for this endpoint %s", endpoint)
 }
