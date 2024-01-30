@@ -18,6 +18,12 @@ function ConfigsSpace.new()
         unique = true,
         if_not_exists = true
     })
+    configs_space:create_index('process_name_idx', {
+        type = 'tree',
+        parts = { 'process_name' },
+        unique = false,
+        if_not_exists = true
+    })
 end
 
 function ConfigsSpace.GetAllConfigs()
@@ -172,6 +178,7 @@ end
 --- @param request {url_server: string, machine_name: string}
 function ConfigsSpace.GetConfig(request)
     local req = request:json()
+    local out = {}
     local url_server = req.url_server
     if url_server == nil or #url_server == 0 then
         return utils.responseError("empty url_server", 402)
@@ -180,13 +187,18 @@ function ConfigsSpace.GetConfig(request)
     if machine_name == nil or #machine_name == 0 then
         return utils.responseError("empty machine_name", 402)
     end
-    local config_for_delete = box.space.configs_space:get { url_server, machine_name }
-    if config_for_delete == nil or #config_for_delete == 0 then
+    local config = box.space.configs_space:get { url_server, machine_name }
+    if config == nil or #config == 0 then
         return utils.responseError("config not found", 404)
-    else
-        box.space.configs_space:delete(config_for_delete)
-        return utils.responseRaw(nil)
     end
+    table.insert(out, {
+        url_server = config.url_server,
+        process_name = config.process_name,
+        log_name_server = config.log_name_server,
+        password_server = config.password_server,
+        machine_name = config.machine_name,
+    })
+    return utils.responseRaw(out)
 end
 
 return ConfigsSpace
