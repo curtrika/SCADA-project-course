@@ -45,6 +45,8 @@ func (cu *ConfigUpdater) UpdateConfig(newCfg *models.Config) {
 
 	// Знаю,что код ниже будет повторять AddConfig. Однако сделано так, чтобы
 	// избежать гонки и конфликтов с мьютексом
+	// TODO передать под AddOrUpdate по имени функции
+	// TODO в связке с таранутлом скорее всего придется юзать один метод
 	OPCClient, err = opc_client.SetupOPCUAConnection(*newCfg)
 	if err != nil {
 		logrus.Warnf("can't setup connection to OPC UA, err: %v", err)
