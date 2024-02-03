@@ -40,7 +40,7 @@ func HandlerAddConfig(cfgUpdater *configUpdate.ConfigUpdater) func(c *gin.Contex
 		}
 		fmt.Println(configToAdd)
 		cfgUpdater.AddConfig(&configToAdd)
-		c.JSON(http.StatusOK, gin.H{"message": "Config updated successfully"})
+		c.JSON(http.StatusOK, gin.H{"message": "New config added successfully"})
 	}
 }
 
