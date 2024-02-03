@@ -104,11 +104,20 @@ func (cu *ConfigUpdater) GetConfig(endpoint string) (*models.Config, error) {
 	return nil, fmt.Errorf("no such config for this endpoint %s", endpoint)
 }
 
+func (cu *ConfigUpdater) GetAllConfigs() []*models.Config {
+	var cfgTogive []*models.Config
+	for endpoint, _ := range cu.CurrentConfigs {
+		cfgTogive = append(cfgTogive, cu.CurrentConfigs[endpoint])
+	}
+	return cfgTogive
+}
+
 func (cu *ConfigUpdater) addCancelFunc(endpoint string, cancel context.CancelFunc) {
 	cu.Lock()
 	defer cu.Unlock()
 	cu.CancelFuncs[endpoint] = cancel
 }
+
 func (cu *ConfigUpdater) cancelExistingGoroutine(endpoint string) {
 	cu.Lock()
 	defer cu.Unlock()
