@@ -69,7 +69,7 @@ func HandlerGetConfig(cfgUpdater *configUpdate.ConfigUpdater) func(c *gin.Contex
 			Endpoint string `json:"Endpoint"`
 		}
 		if err := c.ShouldBindJSON(&data); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			c.JSON(http.StatusBadRequest, errorResponse(err))
 		}
 		cfgForEndpoint, err := cfgUpdater.GetConfig(data.Endpoint)
 		if err != nil {
