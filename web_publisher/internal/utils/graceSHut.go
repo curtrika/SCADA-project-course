@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/signal"
 	"sync"
+	"syscall"
 )
 
 // graceful shutdown doesn't work correctly
@@ -59,7 +60,7 @@ func waitForSignal(signalCh chan struct{}) {
 func handleSignal() {
 	// Обработка сигнала завершения (например, Ctrl+C)
 	c := make(chan os.Signal, 1)
-	signal.Notify(c, os.Interrupt)
+	signal.Notify(c, os.Interrupt, syscall.SIGTERM)
 	<-c
 	close(c)
 }
