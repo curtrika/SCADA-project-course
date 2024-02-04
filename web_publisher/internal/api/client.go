@@ -23,7 +23,10 @@ func HandleUpdateConfig(cfgUpdater *configUpdate.ConfigUpdater) func(c *gin.Cont
 			return
 		}
 		fmt.Println(NewConfig)
-		cfgUpdater.UpdateConfig(&NewConfig)
+		err := cfgUpdater.UpdateConfig(&NewConfig)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, errorResponse(err))
+		}
 		c.JSON(http.StatusOK, gin.H{"message": "Config updated successfully"})
 	}
 }

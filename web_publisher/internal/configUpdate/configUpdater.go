@@ -27,12 +27,13 @@ func NewConfigUpdaterV2() *ConfigUpdater {
 	}
 }
 
-func (cu *ConfigUpdater) UpdateConfig(newCfg *models.Config) {
+func (cu *ConfigUpdater) UpdateConfig(newCfg *models.Config) error {
 	fmt.Printf("GOT CONFIG: %v", newCfg)
 	endpoint := newCfg.Endpoint
 	fmt.Println(cu.CurrentConfigs[endpoint])
 	if _, exists := cu.CurrentConfigs[endpoint]; !exists {
-		logrus.Warnf("No config with such endpoint: %v", endpoint)
+		logrus.Warnf("No config with such endpoint: %v", endpoint) // ?
+		return fmt.Errorf("no config with such endpoint: %s", endpoint)
 	}
 
 	cu.cancelExistingGoroutine(endpoint)
@@ -41,6 +42,7 @@ func (cu *ConfigUpdater) UpdateConfig(newCfg *models.Config) {
 	err := opc_client.CloseClient(context.Background(), OPCClient)
 	if err != nil {
 		logrus.Warnf("can't close connection to OPC UA, err: %v", err)
+		return fmt.Errorf("can't close connection to OPC UA, err: %w", err)
 	}
 
 	// Знаю,что код ниже будет повторять AddConfig. Однако сделано так, чтобы
@@ -50,6 +52,7 @@ func (cu *ConfigUpdater) UpdateConfig(newCfg *models.Config) {
 	OPCClient, err = opc_client.SetupOPCUAConnection(*newCfg)
 	if err != nil {
 		logrus.Warnf("can't setup connection to OPC UA, err: %v", err)
+		return fmt.Errorf("can't setup connection to OPC UA, err: %w", err)
 	}
 
 	// Создаем новый контекст и связываем его с каналом отмены
@@ -61,6 +64,7 @@ func (cu *ConfigUpdater) UpdateConfig(newCfg *models.Config) {
 	cu.CurrentConfigs[endpoint] = newCfg
 	cu.ConfigUpdateCh <- struct{}{}
 	cu.Unlock()
+	return nil
 }
 
 func (cu *ConfigUpdater) AddConfig(cfgToAdd *models.Config) {
@@ -87,7 +91,7 @@ func (cu *ConfigUpdater) DeleteConfig(endpoint string) {
 	if OPCClient, exists := cu.OpcClients[endpoint]; exists {
 		err := opc_client.CloseClient(context.Background(), OPCClient)
 		if err != nil {
-			logrus.Printf("Error closing client for host %s: %v", endpoint, err)
+			logrus.Warnf("Error closing client for host %s: %v", endpoint, err)
 		}
 		delete(cu.OpcClients, endpoint)
 	}
@@ -98,6 +102,7 @@ func (cu *ConfigUpdater) GetConfig(endpoint string) (*models.Config, error) {
 	cu.Lock()
 	defer cu.Unlock()
 	if currCfg, exists := cu.CurrentConfigs[endpoint]; exists {
+		logrus.Warnf("can't find config for this ednpoint: %s", endpoint)
 		return currCfg, nil
 	}
 
@@ -106,7 +111,7 @@ func (cu *ConfigUpdater) GetConfig(endpoint string) (*models.Config, error) {
 
 func (cu *ConfigUpdater) GetAllConfigs() []*models.Config {
 	var cfgTogive []*models.Config
-	for endpoint, _ := range cu.CurrentConfigs {
+	for endpoint := range cu.CurrentConfigs {
 		cfgTogive = append(cfgTogive, cu.CurrentConfigs[endpoint])
 	}
 	return cfgTogive
