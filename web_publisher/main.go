@@ -7,6 +7,7 @@ import (
 	"web_publisher/internal/OPC"
 	"web_publisher/internal/api"
 	"web_publisher/internal/configUpdate"
+	"web_publisher/internal/models"
 	"web_publisher/internal/utils"
 )
 
@@ -82,13 +83,14 @@ func processData(ctx context.Context, cfgUpdater *configUpdate.ConfigUpdater, en
 
 func main() {
 	cfgUpdater := configUpdate.NewConfigUpdaterV2()
-	//var cfg *models.Config
-	////cfg, err := utils.ParseConfig("config.json")
-	////if err != nil {
-	////	log.Fatalf("Error parsing initial configuration: %v", err)
-	////}
-	//// Установка начальной конфигурации
-	//cfgUpdater.AddConfig(cfg)
+	var cfg *models.Config
+	cfg, err := utils.ParseConfig("config.json")
+	if err != nil {
+		logrus.Warnf("can't parse config, exiting..")
+		return
+	}
+	//Установка начальной конфигурации
+	cfgUpdater.AddConfig(cfg)
 	go api.StartAPI(cfgUpdater)
 	fmt.Println("Api started")
 	ctx, cancel := context.WithCancel(context.Background())
@@ -96,9 +98,6 @@ func main() {
 
 	fmt.Println("waiting for shutdown")
 	utils.WaitForShutdown(cancel)
-	//ctx, cancel := context.WithCancel(context.Background())
-	//go publisher_service.ProcessData(ctx, cfgUpdater)
-	//utils.WaitForShutdown(cancel)
 }
 
 /*
