@@ -14,7 +14,7 @@ import (
 //panic: send on closed channel
 
 // WaitForShutdown func for make a graceful shutdown for test
-func WaitForShutdown(cancel context.CancelFunc) {
+func WaitForShutdown(ctx context.Context, cancel context.CancelFunc) {
 	// Ожидание сигнала завершения (например, Ctrl+C)
 	shutdownCh := make(chan struct{})
 	go func() {
@@ -26,7 +26,7 @@ func WaitForShutdown(cancel context.CancelFunc) {
 			waitForSignal(signalChan)
 		}()
 		select {
-		case <-signalChan:
+		case <-ctx.Done():
 			log.Println("Received signal. Shutting down...")
 			cancel() // Отмена контекста для остановки горутин
 		}

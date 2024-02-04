@@ -97,7 +97,7 @@ func main() {
 	go processConfiguration(ctx, cfgUpdater)
 
 	fmt.Println("waiting for shutdown")
-	utils.WaitForShutdown(cancel)
+	utils.WaitForShutdown(ctx, cancel)
 }
 
 /*
