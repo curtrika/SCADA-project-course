@@ -6,7 +6,7 @@ import (
 	"github.com/AlexandrLevkovets/opcua"
 	"github.com/sirupsen/logrus"
 	"sync"
-	opc_client "web_publisher/internal/OPC"
+	opcClient "web_publisher/internal/OPC"
 	"web_publisher/internal/models"
 )
 
@@ -39,7 +39,7 @@ func (cu *ConfigUpdater) UpdateConfig(newCfg *models.Config) error {
 	cu.cancelExistingGoroutine(endpoint)
 
 	OPCClient := cu.OpcClients[endpoint]
-	err := opc_client.CloseClient(context.Background(), OPCClient)
+	err := opcClient.CloseClient(context.Background(), OPCClient)
 	if err != nil {
 		logrus.Warnf("can't close connection to OPC UA, err: %v", err)
 		return fmt.Errorf("can't close connection to OPC UA, err: %w", err)
@@ -49,7 +49,7 @@ func (cu *ConfigUpdater) UpdateConfig(newCfg *models.Config) error {
 	// избежать гонки и конфликтов с мьютексом
 	// TODO передать под AddOrUpdate по имени функции
 	// TODO в связке с таранутлом скорее всего придется юзать один метод
-	OPCClient, err = opc_client.SetupOPCUAConnection(*newCfg)
+	OPCClient, err = opcClient.SetupOPCUAConnection(*newCfg)
 	if err != nil {
 		logrus.Warnf("can't setup connection to OPC UA, err: %v", err)
 		return fmt.Errorf("can't setup connection to OPC UA, err: %w", err)
@@ -72,7 +72,7 @@ func (cu *ConfigUpdater) AddConfig(cfgToAdd *models.Config) {
 	defer cu.Unlock()
 
 	endpoint := cfgToAdd.Endpoint
-	OPCClient, err := opc_client.SetupOPCUAConnection(*cfgToAdd)
+	OPCClient, err := opcClient.SetupOPCUAConnection(*cfgToAdd)
 	if err != nil {
 		logrus.Warnf("can't setup connection to OPC UA, err: %v", err)
 	}
@@ -89,7 +89,7 @@ func (cu *ConfigUpdater) DeleteConfig(endpoint string) {
 
 	delete(cu.CurrentConfigs, endpoint)
 	if OPCClient, exists := cu.OpcClients[endpoint]; exists {
-		err := opc_client.CloseClient(context.Background(), OPCClient)
+		err := opcClient.CloseClient(context.Background(), OPCClient)
 		if err != nil {
 			logrus.Warnf("Error closing client for host %s: %v", endpoint, err)
 		}
