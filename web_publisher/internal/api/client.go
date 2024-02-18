@@ -76,6 +76,7 @@ func HandlerGetConfig(cfgUpdater *configUpdate.ConfigUpdater) func(c *gin.Contex
 		}
 		cfgForEndpoint, err := cfgUpdater.GetConfig(data.Endpoint)
 		if err != nil {
+			// return nothing
 			c.JSON(http.StatusInternalServerError, errorResponse(err))
 			return
 		}

@@ -105,12 +105,13 @@ func (cu *ConfigUpdater) GetConfig(endpoint string) (*models.Config, error) {
 		logrus.Warnf("can't find config for this ednpoint: %s", endpoint)
 		return currCfg, nil
 	}
-
 	return nil, fmt.Errorf("no such config for this endpoint %s", endpoint)
 }
 
 func (cu *ConfigUpdater) GetAllConfigs() []*models.Config {
 	var cfgTogive []*models.Config
+	cu.Lock()
+	defer cu.Unlock()
 	for endpoint := range cu.CurrentConfigs {
 		cfgTogive = append(cfgTogive, cu.CurrentConfigs[endpoint])
 	}
@@ -119,8 +120,8 @@ func (cu *ConfigUpdater) GetAllConfigs() []*models.Config {
 
 func (cu *ConfigUpdater) addCancelFunc(endpoint string, cancel context.CancelFunc) {
 	cu.Lock()
-	defer cu.Unlock()
 	cu.CancelFuncs[endpoint] = cancel
+	cu.Unlock()
 }
 
 func (cu *ConfigUpdater) cancelExistingGoroutine(endpoint string) {

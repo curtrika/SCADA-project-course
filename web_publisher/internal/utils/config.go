@@ -9,6 +9,26 @@ import (
 	"web_publisher/internal/models"
 )
 
+// TODO wrap errors and add logrus
+func ParseTarantoolConfig(fileName string) (*models.TarantoolCfg, error) {
+	relativePath, err := findFile(fileName)
+	if err != nil {
+		return nil, err
+	}
+	data, err := os.ReadFile(relativePath)
+	if err != nil {
+		return nil, err
+	}
+
+	var cfg models.TarantoolCfg
+	err = json.Unmarshal(data, &cfg)
+	if err != nil {
+		return nil, err
+	}
+	return &cfg, nil
+}
+
+// TODO wrap errors and add logrus
 func ParseConfig(configFileName string) (*models.Config, error) {
 	relativePath, err := findFile(configFileName)
 	if err != nil {

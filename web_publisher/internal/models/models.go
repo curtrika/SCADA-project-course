@@ -37,7 +37,7 @@ type Config struct {
 	NeedSubNodeDisplayName []string `json:"NeedSubNodeDisplayName"`
 }
 
-type ConfigSpace struct {
+type ServerConfig struct {
 	ServerURL      string `json:"url_server"`
 	ProcessName    string `json:"process_name"`
 	MachineName    string `json:"machine_name"`
@@ -49,4 +49,21 @@ type ConfigSpace struct {
 type ProcessConfig struct {
 	BrowseNameMainNode string   `json:"browse_name_main_node"`
 	BrowseNameSubNodes []string `json:"browse_name_sub_node"`
+}
+
+type MachineConfig struct {
+	ServerConfig
+	ProcessConfig
+}
+
+type TarantoolConfig struct {
+	TarantoolURL  string `json:"TarantoolURL"`
+	MonitoringURL string `json:"MonitoringURL"`
+	Login         string `json:"Login"`
+	Password      string `json:"Password"`
+}
+
+type TarantoolCfg struct {
+	IsLeaderOnly *bool             `json:"IsLeaderOnly"`
+	Configs      []TarantoolConfig `json:"Configs"`
 }
