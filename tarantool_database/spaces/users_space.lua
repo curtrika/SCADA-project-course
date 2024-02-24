@@ -29,8 +29,13 @@ function Users_space.GetAllUsers()
     return utils.responseRaw(out)
 end
 
+--- @param request {user_log: string}
 function Users_space.GetUser(request)
-    req = request:json()
+    local req = request:json()
+    local user_log = req.user_log
+    if user_log == nil then
+        return utils.responseError("process_name is required", 402)
+    end
     local out = {}
     local user = box.space.users_space:select { req.user_log }
     table.insert(out, {
@@ -41,16 +46,20 @@ function Users_space.GetUser(request)
     return utils.responseRaw(out)
 end
 
------ @param request {role: string}
---function Users.AddRole(request)
---    local req = request:json()
---    local role = req.role
---    if box.space.roles.index.role_name_idx:get { role } ~= nil then
---        return utils.responseError('Role already exists', 402)
---    end
---    box.space.roles:insert { nil, role }
---    return utils.responseRaw(nil)
---end
+--- @param request {user_log: string}
+function Users_space.AddRole(request)
+    local req = request:json()
+    local user_log = req.user_log
+    if user_log == nil then
+        return utils.responseError("Login is required", 402)
+    end
+    if box.space.roles.index.role_name_idx:get { user_log } ~= nil then
+        return utils.responseError('Login already exists', 402)
+    end
+
+    box.space.roles:insert { nil, role }
+    return utils.responseRaw(nil)
+end
 
 ----- @param request {role: string}
 --function Users.DeleteRole(request)
