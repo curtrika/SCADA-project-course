@@ -1,5 +1,4 @@
 local utils = require('utils.utils')
-local log = require('log')
 local Roles = {}
 
 function Roles.new()
