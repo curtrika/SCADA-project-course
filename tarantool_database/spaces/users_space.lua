@@ -108,6 +108,9 @@ function Users_space.ChangeUser(request)
         box.commit()
         return utils.responseRaw(nil)
     end
+    if box.space.users_space:get { req.user_log } ~= nil then
+        return utils.responseError('Login already exists', 402)
+    end
     box.begin()
     box.space.users_space:delete{req.user_log_old}
     box.space.users_space:insert{req.user_name, req.user_log, req.user_pass, req.user_role_id}

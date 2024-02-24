@@ -55,7 +55,9 @@ function ConfigsSpace.DeleteConfig(request)
     if config_for_delete == nil or #config_for_delete == 0 then
         return utils.responseError("config not found", 404)
     else
+        box.begin()
         box.space.configs_space:delete(config_for_delete)
+        box.commit()
         return utils.responseRaw(nil)
     end
 end
@@ -113,6 +115,7 @@ function ConfigsSpace.ChangeConfig(request)
         if box.space.configs_space:get { url_server, machine_name } ~= nil then
             return utils.responseError("duplicate config", 402)
         end
+        box.begin()
         box.space.configs_space:delete({ req.url_server_old, req.machine_name_old })
         box.space.configs_space:insert({
             url_server,
@@ -122,6 +125,7 @@ function ConfigsSpace.ChangeConfig(request)
             machine_name,
             mode
         })
+        box.commit()
         return utils.responseRaw(nil)
     end
 end

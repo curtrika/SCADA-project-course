@@ -82,6 +82,7 @@ function Processes.AddProcess(request)
     if check_equal_sizes(value_up_accident, value_down_warning, value_up_warning, value_down_accident, browse_name_sub_node, nodes_names) then
         return utils.responseError("value_up_warning, value_down_warning, value_up_accident, value_down_accident, browse_name_sub_node and nodes_names must have the same size", 402)
     end
+    box.begin()
     box.space.processes:insert({
         process_name,
         browse_name_main_node,
@@ -92,6 +93,7 @@ function Processes.AddProcess(request)
         value_up_accident,
         value_down_accident
     })
+    box.commit()
     return utils.responseRaw(nil)
 end
 
@@ -137,6 +139,7 @@ function Processes.ChangeProcess(request)
     if check_equal_sizes(value_up_accident, value_down_warning, value_up_warning, value_down_accident, browse_name_sub_node, nodes_names) then
         return utils.responseError("value_up_warning, value_down_warning, value_up_accident, value_down_accident, browse_name_sub_node and nodes_names must have the same size", 402)
     end
+    box.begin()
     box.space.processes:update({
         process_name
     }, { { '=', 2, browse_name_main_node },
@@ -146,6 +149,7 @@ function Processes.ChangeProcess(request)
          { '=', 6, value_down_warning },
          { '=', 7, value_up_accident },
          { '=', 8, value_down_accident } })
+    box.commit()
     return utils.responseRaw(nil)
 end
 
@@ -159,7 +163,9 @@ function Processes.DeleteProcess(request)
     if box.space.configs_space.index.process_name_idx:get { process_name } ~= nil then
         return utils.responseError("process_name is in use, first delete all configs with this process_name", 402)
     end
+    box.begin()
     box.space.processes:delete { process_name }
+    box.commit()
     return utils.responseRaw(nil)
 end
 
