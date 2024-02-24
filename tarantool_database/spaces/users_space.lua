@@ -46,45 +46,73 @@ function Users_space.GetUser(request)
     return utils.responseRaw(out)
 end
 
---- @param request {user_log: string}
-function Users_space.AddRole(request)
+--- @param request {user_log: string, user_role_id: number, user_pass: string, user_name: string}
+function Users_space.AddUser(request)
     local req = request:json()
-    local user_log = req.user_log
-    if user_log == nil then
+    if req.user_log == nil then
         return utils.responseError("Login is required", 402)
     end
-    if box.space.roles.index.role_name_idx:get { user_log } ~= nil then
+    if req.user_role_id == nil then
+        return utils.responseError("Role is required", 402)
+    end
+    if req.user_name == nil then
+        return utils.responseError("Name is required", 402)
+    end
+    if req.user_pass == nil then
+        return utils.responseError("Password is required", 402)
+    end
+    if box.space.users_space:get { req.user_log } ~= nil then
         return utils.responseError('Login already exists', 402)
     end
-
-    box.space.roles:insert { nil, role }
+    box.begin()
+    box.space.roles:insert { req.user_name, req.user_log, req.user_pass, req.user_role_id }
+    box.commit()
     return utils.responseRaw(nil)
 end
 
------ @param request {role: string}
---function Users.DeleteRole(request)
---    local req = request:json()
---    local role = req.role
---    if box.space.roles.index.role_name_idx:get { role } == nil then
---        return utils.responseError('Role not exists', 402)
---    end
---    box.space.roles.index.role_name_idx:delete { role }
---    return utils.responseRaw(nil)
---end
---
------ @param request {role_old: string, role:string}
---function Users.ChangeRole(request)
---    local req = request:json()
---    local role = req.role
---    local role_old = req.role_old
---    if box.space.roles.index.role_name_idx:get { role_old } == nil then
---        return utils.responseError('Role not exists', 402)
---    end
---    if box.space.roles.index.role_name_idx:get { role } ~= nil then
---        return utils.responseError('Role already exists', 402)
---    end
---    box.space.roles.index.role_name_idx:update(role_old, { { '=', 2, role } })
---    return utils.responseRaw(nil)
---end
+--- @param request {user_log: string}
+function Users_space.DeleteRole(request)
+    local req = request:json()
+    local user_log = req.user_log
+    if box.space.users_space:get { user_log } == nil then
+        return utils.responseError('User not exists', 402)
+    end
+    box.begin()
+    box.space.users_space:delete { user_log }
+    box.commit()
+    return utils.responseRaw(nil)
+end
+
+--- @param request {user_log_old: string, user_log: string, user_pass:string, user_role_id:string, user_name: string}
+function Users_space.ChangeUser(request)
+    local req = request:json()
+    local old_tuple = box.space.users_space:get{req.user_log_old}
+    if old_tuple == nil then
+        return utils.responseError('User not exists', 402)
+    end
+    local user_name = req.user_name
+    local user_pass = req.user_pass
+    local user_role_id = req.user_role_id
+    if user_name == nil then
+        user_name = old_tuple.user_name
+    end
+    if user_pass == nil then
+        user_pass = old_tuple.user_pass
+    end
+    if user_role_id == nil then
+        user_role_id = old_tuple.user_role_id
+    end
+    if req.user_log == nil then
+        box.begin()
+        box.space.users_space:update({req.user_log_old}, {{'=', 1, req.user_name}, {'=', 3, req.user_pass}, {'=', 4, req.user_role_id}})
+        box.commit()
+        return utils.responseRaw(nil)
+    end
+    box.begin()
+    box.space.users_space:delete{req.user_log_old}
+    box.space.users_space:insert{req.user_name, req.user_log, req.user_pass, req.user_role_id}
+    box.commit()
+    return utils.responseRaw(nil)
+end
 
 return Users_space
