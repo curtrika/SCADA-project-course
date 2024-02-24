@@ -20,6 +20,8 @@ func main() {
 		return
 	}
 	tarantoolLeaderConf, _ := utils.ParseTarantoolConfig("tarantool_conn_leader.json")
+	tarantoolAnyConf, _ := utils.ParseTarantoolConfig("tarantool_conn_any.json")
+	fmt.Println(tarantoolAnyConf)
 	fmt.Println(tarantoolLeaderConf)
 	// Установка начальной конфигурации
 	cfgUpdater.AddConfig(cfg)
