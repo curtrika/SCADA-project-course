@@ -6,11 +6,11 @@ function Processes.new()
         { name = 'process_name', type = 'string', is_nullable = false },
         { name = 'browse_name_main_node', type = 'string', is_nullable = false },
         { name = 'browse_name_sub_node', type = 'array', is_nullable = true },
-        { name = 'nodes_names', type = 'array', is_nullable = true },
-        { name = 'value_up_warning', type = 'array', is_nullable = false },
-        { name = 'value_down_warning', type = 'array', is_nullable = false },
-        { name = 'value_up_accident', type = 'array', is_nullable = false },
-        { name = 'value_down_accident', type = 'array', is_nullable = false },
+        { name = 'nodes_names', type = 'map', is_nullable = true },
+        { name = 'value_up_warning', type = 'map', is_nullable = false },
+        { name = 'value_down_warning', type = 'map', is_nullable = false },
+        { name = 'value_up_accident', type = 'map', is_nullable = false },
+        { name = 'value_down_accident', type = 'map', is_nullable = false },
     }, if_not_exists = true, field_count = 8, is_sync = true })
 
     processes:create_index('primary', {
@@ -39,15 +39,26 @@ function Processes.GetAllProcesses()
 end
 
 function check_equal_sizes(array1, array2, array3, array4, array5, array6)
-    local size1 = #array1
-
+    local check_map = {}
+    for i, _ in pairs (array1) do
+        table.insert(check_map,{
+            field_name = i
+        })
+    end
     for _, arr in ipairs({ array2, array3, array4, array5, array6 }) do
-        if #arr ~= size1 then
-            return true -- Если хоть один массив имеет другой размер, возвращаем false
+        for i, _ in pairs (arr) do
+            local flag = false
+            for j=1, #check_map do
+                if check_map[j].field_name == i then
+                    flag = true
+                end
+            end
+            if not flag then
+                return false
+            end
         end
     end
-
-    return false -- Если все массивы имеют одинаковый размер, возвращаем true
+    return true -- Если все массивы имеют одинаковые ключи, возвращаем true
 end
 
 --- @param request {process_name: string, browse_name_main_node: string, browse_name_sub_node: string, nodes_names: string, value_up_warning: string, value_down_warning: string, value_up_accident: string, value_down_accident: string}
