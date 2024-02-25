@@ -53,7 +53,7 @@ local function init()
     metrics.set_global_labels({ alias = os.getenv("NodeID") })
     metrics.enable_default_metrics()
     --create spaces
-    configsSpace.new()
+    serverSpace.new()
     processes.new()
     roles.new()
     users_space.new()
