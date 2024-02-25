@@ -2,20 +2,20 @@
   "IsLeaderOnly": false,
   "Configs": [
     {
-      "TarantoolURL": "http://localhost:8001",
-      "MonitoringURL": "http://localhost:8001/api/ping",
+      "TarantoolURL": "http://localhost:8011",
+      "MonitoringURL": "http://localhost:8011/api/ping",
       "Login":         "tarantoolAdmin",
       "Password":      "123"
     },
     {
-      "TarantoolURL": "http://localhost:8002",
-      "MonitoringURL": "http://localhost:8002/api/ping",
+      "TarantoolURL": "http://localhost:8012",
+      "MonitoringURL": "http://localhost:8012/api/ping",
       "Login":         "tarantoolAdmin",
       "Password":      "123"
     },
     {
-      "TarantoolURL": "http://localhost:8002",
-      "MonitoringURL": "http://localhost:8003/api/ping",
+      "TarantoolURL": "http://localhost:8012",
+      "MonitoringURL": "http://localhost:8013/api/ping",
       "Login":         "tarantoolAdmin",
       "Password":      "123"
     }
