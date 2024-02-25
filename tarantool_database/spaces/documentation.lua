@@ -63,7 +63,7 @@ function Documentation.AddDoc(request)
 end
 
 --- @param request { doc_name: string }
-function Documentation.DeleteRole(request)
+function Documentation.DeleteDoc(request)
     local req = request:json()
     local doc_name = req.doc_name
     if box.space.documentation:get { doc_name } == nil then
@@ -76,7 +76,7 @@ function Documentation.DeleteRole(request)
 end
 
 --- @param request { url_on_S3: string, doc_name: string }
-function Documentation.ChangeUser(request)
+function Documentation.ChangeDoc(request)
     local req = request:json()
     if req.url_on_S3 == nil then
         return utils.responseError("new url_on_S3 is required", 402)

@@ -188,6 +188,11 @@ server:route({ path = '/api/users/add_user', method ='POST'},metrics.http_middle
 server:route({ path = '/api/users/delete_user', method ='POST'},metrics.http_middleware.v1(users_space.DeleteUser, collector))
 server:route({ path = '/api/users/change_user', method ='POST'},metrics.http_middleware.v1(users_space.ChangeUser, collector))
 --documentation
+server:route({ path = '/api/docs/get_all_docs', method ='GET'},metrics.http_middleware.v1(documentation.GetAllDocs, collector))
+server:route({ path = '/api/docs/get_doc', method ='POST'},metrics.http_middleware.v1(documentation.GetDoc, collector))
+server:route({ path = '/api/docs/add_doc', method ='POST'},metrics.http_middleware.v1(documentation.AddDoc, collector))
+server:route({ path = '/api/docs/delete_doc', method ='POST'},metrics.http_middleware.v1(documentation.DeleteDoc, collector))
+server:route({ path = '/api/docs/change_doc', method ='POST'},metrics.http_middleware.v1(documentation.ChangeDoc, collector))
 
 --server:route({ path = '/api/test', method = 'GET' },metrics.http_middleware.v1(kpiRatesHistory.new, collector))
 server:start()
