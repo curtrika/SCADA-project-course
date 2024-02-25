@@ -6,6 +6,7 @@ configsSpace = require('spaces.configs_space')
 processes = require('spaces.processes')
 roles = require('spaces.roles')
 users_space = require('spaces.users_space')
+documentation = require('spaces.documentation')
 log.info("isProd %s", isProd)
 
 if isProd == false then
@@ -56,6 +57,7 @@ local function init()
     processes.new()
     roles.new()
     users_space.new()
+    documentation.new()
 end
 
 init()

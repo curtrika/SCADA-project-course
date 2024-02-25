@@ -2,7 +2,7 @@ local utils = require('utils.utils')
 local Processes = {}
 
 function Processes.new()
-    local configs = box.schema.create_space('processes', { engine = 'vinyl', format = {
+    local processes = box.schema.create_space('processes', { engine = 'vinyl', format = {
         { name = 'process_name', type = 'string', is_nullable = false },
         { name = 'browse_name_main_node', type = 'string', is_nullable = false },
         { name = 'browse_name_sub_node', type = 'array', is_nullable = true },
@@ -13,7 +13,7 @@ function Processes.new()
         { name = 'value_down_accident', type = 'array', is_nullable = false },
     }, if_not_exists = true, field_count = 8, is_sync = true })
 
-    configs:create_index('primary', {
+    processes:create_index('primary', {
         type = 'tree',
         parts = { 'process_name' },
         unique = true,
