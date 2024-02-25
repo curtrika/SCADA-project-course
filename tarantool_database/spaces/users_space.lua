@@ -34,10 +34,10 @@ function Users_space.GetUser(request)
     local req = request:json()
     local user_log = req.user_log
     if user_log == nil then
-        return utils.responseError("process_name is required", 402)
+        return utils.responseError("Login is required", 402)
     end
     local out = {}
-    local user = box.space.users_space:select { req.user_log }
+    local user = box.space.users_space:get { user_log }
     table.insert(out, {
         user_name = user.user_name,
         user_log = user.user_log,
@@ -71,7 +71,7 @@ function Users_space.AddUser(request)
 end
 
 --- @param request {user_log: string}
-function Users_space.DeleteRole(request)
+function Users_space.DeleteUser(request)
     local req = request:json()
     local user_log = req.user_log
     if box.space.users_space:get { user_log } == nil then

@@ -181,6 +181,12 @@ server:route({ path = '/api/roles/delete_role', method = 'POST' },metrics.http_m
 server:route({ path = '/api/roles/change_role', method = 'POST' },metrics.http_middleware.v1(roles.ChangeRole, collector))
 --user
 server:route({ path = '/api/users/get_all_users', method ='GET'},metrics.http_middleware.v1(users_space.GetAllUsers, collector))
+server:route({ path = '/api/users/get_user', method ='POST'},metrics.http_middleware.v1(users_space.GetUser, collector))
+server:route({ path = '/api/users/add_user', method ='POST'},metrics.http_middleware.v1(users_space.AddUser, collector))
+server:route({ path = '/api/users/delete_user', method ='POST'},metrics.http_middleware.v1(users_space.DeleteUser, collector))
+server:route({ path = '/api/users/change_user', method ='POST'},metrics.http_middleware.v1(users_space.ChangeUser, collector))
+--documentation
+
 --server:route({ path = '/api/test', method = 'GET' },metrics.http_middleware.v1(kpiRatesHistory.new, collector))
 server:start()
 
