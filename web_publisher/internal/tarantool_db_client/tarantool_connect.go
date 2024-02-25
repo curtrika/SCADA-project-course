@@ -11,9 +11,12 @@ import (
 	"github.com/tarantool/go-tarantool"
 )
 
-func GetTarantoolDBClientByKey(ctx context.Context, cfg models.TarantoolCfg) TarantoolDBClient {
+func GetTarantoolDBClientByKey(ctx context.Context, cfg models.TarantoolCfg, isLeader bool) TarantoolDBClient {
 	var connConfig models.TarantoolCfg
 	connConfig = cfg
+	if isLeader {
+		connConfig.IsLeaderOnly = &isLeader
+	}
 
 	if connConfig.IsLeaderOnly == nil {
 		logrus.Panic("field IsLeaderOnly has to be setup")
