@@ -35,9 +35,9 @@ func main() {
 	utils.WaitForShutdown(ctx, cancel)
 }
 
-//TODO hardcode url and port for gin server
-//TODO
-/*
+//TODO убрать hardcode url and port for gin server
+//TODO tarantool_http_client
+/* TODO 3 ретрая, sleep на 2 секунды в обогащении конфига через тарантул
 main
 	инициализация конфига
 	запуск API
