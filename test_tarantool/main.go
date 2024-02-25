@@ -66,7 +66,7 @@ func getTarantoolData(functionName string, space interface{}) {
 	}
 	err = json.Unmarshal(json.RawMessage(data.Body), &space)
 	if err != nil {
-		logrus.Warnf("can't unmarshal data, err: %w", err)
+		logrus.Warnf("can't unmarshal data, err: %v", err)
 	}
 	fmt.Println(space)
 }
@@ -78,9 +78,7 @@ type roleRequest struct {
 func requestTarantool(request roleRequest) {
 	ctx := context.Background()
 	tarantolAnyConf, _ := parseTarantoolConfig("tarantool_api.json")
-
 	tarantoolHttpCli := tarantool_http_client.GetTarantoolHTTPClient(ctx, *tarantolAnyConf)
-	// Маршалинг данных в JSON
 
 	statusCode, resp, _ := tarantoolHttpCli.Call("/api/roles/add_role", request)
 	switch statusCode {
@@ -95,12 +93,10 @@ func requestTarantool(request roleRequest) {
 }
 
 func main() {
-	const funcName = "roles.GetAllRoles"
-	//
+	const getFunctionName = "roles.GetAllRoles"
 	var users []models.RolesSpace
-	getTarantoolData(funcName, users)
-	//var roles []models.RolesSpace
-	//const requestFunc = "roles.AddRole"
+	getTarantoolData(getFunctionName, users)
+
 	request := roleRequest{RoleName: "sssss"}
 	requestTarantool(request)
 }
