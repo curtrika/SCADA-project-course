@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"github.com/AlexandrLevkovets/opcua"
 	"github.com/AlexandrLevkovets/opcua/ua"
 	"log"
@@ -16,7 +17,7 @@ func main() {
 	// парсинг конфига
 	cfg, _ := utils.ParseConfig("config.json")
 	// подключение к опс юа серверу
-	opcUaConfiguration := models.OpcUaClientFullConfigc{
+	opcUaConfiguration := models.OpcUaClientFullConfig{
 		Endpoint: cfg.Endpoint,
 		Policy:   cfg.Policy,
 		Mode:     cfg.Mode,
@@ -39,19 +40,21 @@ func main() {
 	if err != nil {
 		log.Panic(err)
 	}
+	fmt.Println(nodeID)
 	var nodes []models.NodeDef
 	// Получение всех внутренних нод по айдишнику главной
 	nodes, err = utils.BrowseAllNodesFromHandler(client, nodeID.NodeID)
+	fmt.Println(nodes)
 	if err != nil {
 		log.Panic(err)
 	}
-	// Подписочки)))
+	//// Подписочки)))
 	var notifyChArray []<-chan *opcua.PublishNotificationData
 	var subscriptionArray []*opcua.Subscription
 	var subMap = make(map[uint32]*ua.NodeID)
 	for _, value := range nodes {
 		if utils.Contains(cfg.NeedSubNodeDisplayName, value.BrowseName) {
-			subscription, notifyCh, err := utils.SubscribeOnChangesOfNode(client, value.NodeID, false, ctx)
+			subscription, notifyCh, err := utils.SubscribeOnChangesOfNode(ctx, client, value.NodeID, false)
 			if err != nil {
 				log.Panic(err)
 			}
@@ -63,7 +66,7 @@ func main() {
 	notifyCh := utils.MergeWait(notifyChArray...)
 	defer func() {
 		for _, subscription := range subscriptionArray {
-			err := utils.CanselSubscribe(subscription, ctx)
+			err := utils.CancelSubscribe(ctx, subscription)
 			if err != nil {
 				log.Panic(err)
 			}

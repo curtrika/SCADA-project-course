@@ -19,7 +19,7 @@ type NodeDef struct {
 	Max         string
 }
 
-type OpcUaClientFullConfigc struct {
+type OpcUaClientFullConfig struct {
 	Endpoint string
 	Policy   string //Security policy: None, Basic128Rsa15, Basic256, Basic256Sha256. Default: auto
 	Mode     string // Security mode: None, Sign, SignAndEncrypt. Default: auto
