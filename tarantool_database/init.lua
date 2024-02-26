@@ -7,6 +7,7 @@ processes = require('spaces.processes')
 roles = require('spaces.roles')
 users_space = require('spaces.users_space')
 documentation = require('spaces.documentation')
+valueBaseSpace = require('spaces.value_base_space')
 log.info("isProd %s", isProd)
 
 if isProd == false then
@@ -58,6 +59,7 @@ local function init()
     roles.new()
     users_space.new()
     documentation.new()
+    valueBaseSpace.new()
 end
 
 init()
@@ -193,10 +195,17 @@ server:route({ path = '/api/docs/get_doc', method ='POST'},metrics.http_middlewa
 server:route({ path = '/api/docs/add_doc', method ='POST'},metrics.http_middleware.v1(documentation.AddDoc, collector))
 server:route({ path = '/api/docs/delete_doc', method ='POST'},metrics.http_middleware.v1(documentation.DeleteDoc, collector))
 server:route({ path = '/api/docs/change_doc', method ='POST'},metrics.http_middleware.v1(documentation.ChangeDoc, collector))
+--spaces
+server:route({ path = '/api/spaces/create_space', method ='POST'},metrics.http_middleware.v1(valueBaseSpace.AddSpace, collector))
+server:route({ path = '/api/spaces/delete_space', method ='POST'},metrics.http_middleware.v1(valueBaseSpace.DeleteSpace, collector))
 
 --server:route({ path = '/api/test', method = 'GET' },metrics.http_middleware.v1(kpiRatesHistory.new, collector))
 server:start()
 
+for _, val in box.space.value_base_space:pairs() do
+    local space_name = 'space_' .. val.url_server .. '_' .. val.machine_name .. '_' .. val.process_name
+    createFunctionsForSpace(space_name, val.process_name)
+end
 --Metric inner api
 local http_handler = require('metrics.plugins.prometheus').collect_http
 local systemPort = httpd.new('0.0.0.0', 8081)

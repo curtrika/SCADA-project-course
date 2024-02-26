@@ -85,7 +85,7 @@ end
 
 function check_types(array)
     for _, val in pairs(array) do
-        if val ~= 'number' or val~='integer' or val~='string' or val~='boolean' then
+        if val ~= 'number' and val~='integer' and val~='string' and val~='boolean' then
             return true
         end
     end

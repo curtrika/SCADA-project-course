@@ -89,6 +89,19 @@ local function toDataFormat(dtUnix)
     return dt:format('%Y-%m-%d')
 end
 
+local function convert_datetime_to_unix(dt_string)
+    local pattern = "(%d+)-(%d+)-(%d+) (%d+):(%d+):(%d+)"
+    local year, month, day, hour, min, sec = dt_string:match(pattern)
+    local dt_table = {
+        year = tonumber(year),
+        month = tonumber(month),
+        day = tonumber(day),
+        hour = tonumber(hour),
+        min = tonumber(min),
+        sec = tonumber(sec)
+    }
+    return os.time(dt_table)
+end
 
 return {
     response = makeResponse,
@@ -99,4 +112,5 @@ return {
     dateToUnix = dateToUnix,
     toRFC3339WithoutTZ = toRFC3339WithoutTZ,
     NowUnix = NowUnix,
+    toUnix = convert_datetime_to_unix
 }
