@@ -7,6 +7,7 @@ import (
 	"github.com/AlexandrLevkovets/opcua/ua"
 	"github.com/sirupsen/logrus"
 	"log"
+	"time"
 	"web_publisher/internal/OPC"
 	"web_publisher/internal/configUpdate"
 )
@@ -75,11 +76,26 @@ func processData(ctx context.Context, cfgUpdater *configUpdate.ConfigUpdater, en
 	}
 }
 
+/*
+	ЧТО НЕОБХОДИМО СДЕЛАТЬ
+
+		После истечения 10 секунд того как в канал перестали поступать даннные (сервер упал/тачка офф),
+			то необходимо удалить старый коннект к серверу и попытаться подключиться снова с конфигурацией, которая была
+			ВАЖНО: существует метод updateConfig в api, который удаляет старый коннект и создает новый
+					может быть стоит использовать его
+			НО: при использовании метода updateConfig, MonitorChanges считает, что даные перестали поступать и
+				спустя 10 секунд заходить в case <-time.After(timeout).
+				ТАКОГО БЫТЬ НЕ ДОЛЖНО
+
+*/
+
 func MonitorChanges(notifyCh <-chan *opcua.PublishNotificationData, subMap map[uint32]*ua.NodeID, endpoint string, cfgUpd *configUpdate.ConfigUpdater) {
 	//TODO get tarantool client to save data\
-	//timeout := 10 * time.Second
+	timeout := 10 * time.Second
+	lastEventTime := time.Now()
 	SubMap := subMap
 	NotifyCh := notifyCh
+
 	for {
 		select {
 		case res := <-NotifyCh:
@@ -87,48 +103,40 @@ func MonitorChanges(notifyCh <-chan *opcua.PublishNotificationData, subMap map[u
 				log.Print(res.Error)
 				continue
 			}
+			lastEventTime = time.Now()
 			switch x := res.Value.(type) {
 			case *ua.DataChangeNotification:
-
 				for _, item := range x.MonitoredItems {
 					data := item.Value.Value.Value()
 					log.Printf("MonitoredItem with client handle,  %v = %v, %v", SubMap[res.SubscriptionID], data, x.DiagnosticInfos)
 				}
 			}
-		case <-NotifyCh:
-			log.Printf("timeoit")
-			log.Printf("subMap %v", SubMap)
-			log.Printf("%+v", cfgUpd.CurrentConfigs[endpoint])
-			OPCClient, err := OPC.SetupOPCUAConnection(*cfgUpd.CurrentConfigs[endpoint])
-			if err != nil {
-				log.Printf("got err %v", err)
-				continue
+		case <-time.After(timeout):
+			elapsed := time.Since(lastEventTime)
+			if elapsed >= timeout {
+				log.Printf("No data received for %v. Reconnecting...", elapsed)
+				OPCClient, err := OPC.SetupOPCUAConnection(*cfgUpd.CurrentConfigs[endpoint])
+				if err != nil {
+					log.Printf("got err %v", err)
+					continue
+				}
+				log.Println("connect est")
+				mainNodeID, err := OPC.GetMainNodeID(OPCClient, *cfgUpd.CurrentConfigs[endpoint])
+				if err != nil {
+					log.Printf("Error getting main node ID: %v", err)
+					continue
+				}
+				nodes, err := OPC.BrowseAllNodesFromHandler(OPCClient, mainNodeID)
+				if err != nil {
+					log.Printf("Error browsing nodes: %v", err)
+					continue
+				}
+				NotifyCh, _, SubMap, err = OPC.SubscribeToNodes(context.Background(), OPCClient, *cfgUpd.CurrentConfigs[endpoint], nodes)
+				if err != nil {
+					log.Printf("Error subscribing to nodes: %v", err)
+					continue
+				}
 			}
-			log.Println("connect est")
-			mainNodeID, err := OPC.GetMainNodeID(OPCClient, *cfgUpd.CurrentConfigs[endpoint])
-			// Получение всех внутренних нод по айдишнику главной
-			nodes, err := OPC.BrowseAllNodesFromHandler(OPCClient, mainNodeID)
-			if err != nil {
-				// Обработка ошибки получения узлов
-				log.Printf("Error browsing nodes: %v", err)
-				continue
-			}
-			log.Println("nodes", nodes)
-			// Подписка на изменения
-			NotifyCh, _, SubMap, err = OPC.SubscribeToNodes(context.Background(), OPCClient, *cfgUpd.CurrentConfigs[endpoint], nodes)
-			if err != nil {
-				// Обработка ошибки подписки на узлы
-				log.Printf("Error subscribing to nodes: %v", err)
-				continue
-			}
-			break
-
-			// Try connect to endpoint
-			/*
-				if success
-
-			*/
-
 		}
 	}
 }

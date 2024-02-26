@@ -22,7 +22,6 @@ func HandleUpdateConfig(cfgUpdater *configUpdate.ConfigUpdater) func(c *gin.Cont
 			c.JSON(http.StatusBadRequest, errorResponse(err))
 			return
 		}
-		fmt.Println(NewConfig)
 		err := cfgUpdater.UpdateConfig(&NewConfig)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, errorResponse(err))
@@ -41,7 +40,6 @@ func HandlerAddConfig(cfgUpdater *configUpdate.ConfigUpdater) func(c *gin.Contex
 			c.JSON(http.StatusBadRequest, errorResponse(err))
 			return
 		}
-		fmt.Println(configToAdd)
 		cfgUpdater.AddConfig(&configToAdd)
 		c.JSON(http.StatusOK, gin.H{"message": "New config added successfully"})
 	}

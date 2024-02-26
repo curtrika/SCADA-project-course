@@ -18,7 +18,7 @@ type ConfigUpdater struct {
 	CancelFuncs    map[string]context.CancelFunc
 }
 
-func NewConfigUpdaterV2() *ConfigUpdater {
+func NewConfigUpdater() *ConfigUpdater {
 	return &ConfigUpdater{
 		OpcClients:     make(map[string]*opcua.Client),
 		CurrentConfigs: make(map[string]*models.Config),
@@ -28,28 +28,28 @@ func NewConfigUpdaterV2() *ConfigUpdater {
 }
 
 func (cu *ConfigUpdater) UpdateConfig(newCfg *models.Config) error {
-	fmt.Printf("GOT CONFIG: %v", newCfg)
+	fmt.Printf("GOT CONFIG: %v\n", newCfg)
 	endpoint := newCfg.Endpoint
 	fmt.Println(cu.CurrentConfigs[endpoint])
 	if _, exists := cu.CurrentConfigs[endpoint]; !exists {
-		logrus.Warnf("No config with such endpoint: %v", endpoint) // ?
+		logrus.Warnf("No config with such endpoint: %v", endpoint)
 		return fmt.Errorf("no config with such endpoint: %s", endpoint)
 	}
 
 	cu.cancelExistingGoroutine(endpoint)
 
-	OPCClient := cu.OpcClients[endpoint]
-	err := opcClient.CloseClient(context.Background(), OPCClient)
+	// Закрываем текущее подключение
+	err := opcClient.CloseClient(context.Background(), cu.OpcClients[endpoint])
 	if err != nil {
 		logrus.Warnf("can't close connection to OPC UA, err: %v", err)
 		return fmt.Errorf("can't close connection to OPC UA, err: %w", err)
 	}
 
-	// Знаю,что код ниже будет повторять AddConfig. Однако сделано так, чтобы
-	// избежать гонки и конфликтов с мьютексом
-	// TODO передать под AddOrUpdate по имени функции
-	// TODO в связке с таранутлом скорее всего придется юзать один метод
-	OPCClient, err = opcClient.SetupOPCUAConnection(*newCfg)
+	// Удаляем старый клиент из карты
+	delete(cu.OpcClients, endpoint)
+
+	// Устанавливаем новое подключение
+	OPCClient, err := opcClient.SetupOPCUAConnection(*newCfg)
 	if err != nil {
 		logrus.Warnf("can't setup connection to OPC UA, err: %v", err)
 		return fmt.Errorf("can't setup connection to OPC UA, err: %w", err)
@@ -62,6 +62,7 @@ func (cu *ConfigUpdater) UpdateConfig(newCfg *models.Config) error {
 	cu.Lock()
 	cu.OpcClients[endpoint] = OPCClient
 	cu.CurrentConfigs[endpoint] = newCfg
+	fmt.Println(cu.CurrentConfigs[endpoint])
 	cu.ConfigUpdateCh <- struct{}{}
 	cu.Unlock()
 	return nil
