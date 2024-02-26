@@ -82,6 +82,16 @@ function check_equal_sizes(array1, array2)
     return false -- Если все массивы имеют одинаковые ключи, возвращаем true
 end
 
+
+function check_types(array)
+    for _, val in pairs(array) do
+        if val ~= 'number' or val~='integer' or val~='string' or val~='boolean' then
+            return true
+        end
+    end
+    return false
+end
+
 --- @param request {process_name: string, browse_name_main_node: string, browse_name_sub_node: table, nodes_names: table, value_up_warning: table, value_down_warning: table, value_up_accident: table, value_down_accident: table}
 function Processes.AddProcess(request)
     local req = request:json()
@@ -116,6 +126,9 @@ function Processes.AddProcess(request)
     end
     if check_equal_sizes(browse_name_sub_node, nodes_names) then
         return utils.responseError("browse_name_sub_node and nodes_names must have the same size", 402)
+    end
+    if check_types(nodes_names) then
+        return utils.responseError("nodes_names types must be a number, integer, boolean or string", 402)
     end
     box.begin()
     box.space.processes:insert({
