@@ -32,7 +32,7 @@ function Roles.GetAllRoles()
     local out = {}
     for _, item in box.space.roles:pairs({}, { full_scan = true }) do
         table.insert(out, {
-            role = item.role_name
+            role_name = item.role_name
         })
     end
     return utils.responseRaw(out)
@@ -45,7 +45,9 @@ function Roles.AddRole(request)
     if box.space.roles.index.role_name_idx:get { role } ~= nil then
         return utils.responseError('Role already exists', 402)
     end
+    box.begin()
     box.space.roles:insert { nil, role }
+    box.commit()
     return utils.responseRaw(nil)
 end
 
@@ -56,7 +58,9 @@ function Roles.DeleteRole(request)
     if box.space.roles.index.role_name_idx:get { role } == nil then
         return utils.responseError('Role not exists', 402)
     end
+    box.begin()
     box.space.roles.index.role_name_idx:delete { role }
+    box.commit()
     return utils.responseRaw(nil)
 end
 
@@ -71,7 +75,9 @@ function Roles.ChangeRole(request)
     if box.space.roles.index.role_name_idx:get { role } ~= nil then
         return utils.responseError('Role already exists', 402)
     end
+    box.begin()
     box.space.roles.index.role_name_idx:update(role_old, {{'=',2,role}})
+    box.commit()
     return utils.responseRaw(nil)
 end
 

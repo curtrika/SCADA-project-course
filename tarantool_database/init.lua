@@ -2,10 +2,12 @@ local isProd, auth_helper = pcall(require, "prod_auth")
 local log = require("log")
 local metrics = require('metrics')
 local utils = require('utils.utils')
-configsSpace = require('spaces.configs_space')
+serverSpace = require('spaces.server_space')
 processes = require('spaces.processes')
 roles = require('spaces.roles')
 users_space = require('spaces.users_space')
+documentation = require('spaces.documentation')
+valueBaseSpace = require('spaces.value_base_space')
 log.info("isProd %s", isProd)
 
 if isProd == false then
@@ -52,10 +54,12 @@ local function init()
     metrics.set_global_labels({ alias = os.getenv("NodeID") })
     metrics.enable_default_metrics()
     --create spaces
-    configsSpace.new()
+    serverSpace.new()
     processes.new()
     roles.new()
     users_space.new()
+    documentation.new()
+    valueBaseSpace.new()
 end
 
 init()
@@ -163,11 +167,11 @@ server = httpd.new('0.0.0.0', 8080, {
 server:route({ path = '/api/ping', method = 'GET' }, metrics.http_middleware.v1(ping, collector))
 server:route({ path = '/api/cluster_info', method = 'GET' }, metrics.http_middleware.v1(cluster_info, collector))
 --config
-server:route({ path = '/api/config/get_all_config', method = 'GET' },metrics.http_middleware.v1(configsSpace.GetAllConfigs, collector))
-server:route({ path = '/api/config/get_config', method = 'POST' },metrics.http_middleware.v1(configsSpace.GetConfig, collector))
-server:route({ path = '/api/config/delete_config', method = 'POST' },metrics.http_middleware.v1(configsSpace.DeleteConfig, collector))
-server:route({ path = '/api/config/change_config', method = 'POST' },metrics.http_middleware.v1(configsSpace.ChangeConfig, collector))
-server:route({ path = '/api/config/new_config', method = 'POST' },metrics.http_middleware.v1(configsSpace.AddConfig, collector))
+server:route({ path = '/api/config/get_all_config', method = 'GET' },metrics.http_middleware.v1(serverSpace.GetAllConfigs, collector))
+server:route({ path = '/api/config/get_config', method = 'POST' },metrics.http_middleware.v1(serverSpace.GetConfig, collector))
+server:route({ path = '/api/config/delete_config', method = 'POST' },metrics.http_middleware.v1(serverSpace.DeleteConfig, collector))
+server:route({ path = '/api/config/change_config', method = 'POST' },metrics.http_middleware.v1(serverSpace.ChangeConfig, collector))
+server:route({ path = '/api/config/new_config', method = 'POST' },metrics.http_middleware.v1(serverSpace.AddConfig, collector))
 --process
 server:route({ path = '/api/process/get_all_processes', method = 'GET' },metrics.http_middleware.v1(processes.GetAllProcesses, collector))
 server:route({ path = '/api/process/get_process', method = 'POST' },metrics.http_middleware.v1(processes.GetProcess, collector))
@@ -181,9 +185,27 @@ server:route({ path = '/api/roles/delete_role', method = 'POST' },metrics.http_m
 server:route({ path = '/api/roles/change_role', method = 'POST' },metrics.http_middleware.v1(roles.ChangeRole, collector))
 --user
 server:route({ path = '/api/users/get_all_users', method ='GET'},metrics.http_middleware.v1(users_space.GetAllUsers, collector))
+server:route({ path = '/api/users/get_user', method ='POST'},metrics.http_middleware.v1(users_space.GetUser, collector))
+server:route({ path = '/api/users/add_user', method ='POST'},metrics.http_middleware.v1(users_space.AddUser, collector))
+server:route({ path = '/api/users/delete_user', method ='POST'},metrics.http_middleware.v1(users_space.DeleteUser, collector))
+server:route({ path = '/api/users/change_user', method ='POST'},metrics.http_middleware.v1(users_space.ChangeUser, collector))
+--documentation
+server:route({ path = '/api/docs/get_all_docs', method ='GET'},metrics.http_middleware.v1(documentation.GetAllDocs, collector))
+server:route({ path = '/api/docs/get_doc', method ='POST'},metrics.http_middleware.v1(documentation.GetDoc, collector))
+server:route({ path = '/api/docs/add_doc', method ='POST'},metrics.http_middleware.v1(documentation.AddDoc, collector))
+server:route({ path = '/api/docs/delete_doc', method ='POST'},metrics.http_middleware.v1(documentation.DeleteDoc, collector))
+server:route({ path = '/api/docs/change_doc', method ='POST'},metrics.http_middleware.v1(documentation.ChangeDoc, collector))
+--spaces
+server:route({ path = '/api/spaces/create_space', method ='POST'},metrics.http_middleware.v1(valueBaseSpace.AddSpace, collector))
+server:route({ path = '/api/spaces/delete_space', method ='POST'},metrics.http_middleware.v1(valueBaseSpace.DeleteSpace, collector))
+
 --server:route({ path = '/api/test', method = 'GET' },metrics.http_middleware.v1(kpiRatesHistory.new, collector))
 server:start()
 
+for _, val in box.space.value_base_space:pairs() do
+    local space_name = 'space_' .. val.url_server .. '_' .. val.machine_name .. '_' .. val.process_name
+    createFunctionsForSpace(space_name, val.process_name)
+end
 --Metric inner api
 local http_handler = require('metrics.plugins.prometheus').collect_http
 local systemPort = httpd.new('0.0.0.0', 8081)

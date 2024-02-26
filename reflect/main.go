@@ -47,5 +47,5 @@ func main() {
 	for i := 0; i < dynamicType.NumField(); i++ {
 		fmt.Printf("Field %s: %v\n", dynamicType.Field(i).Name, dynamicInstance.Field(i).Interface())
 	}
-	fmt.Println(dynamicType.FieldByName("Govno_2"))
+	fmt.Println(dynamicInstance.FieldByName("Govno_2"))
 }
