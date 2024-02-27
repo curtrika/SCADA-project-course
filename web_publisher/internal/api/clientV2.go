@@ -2,20 +2,30 @@ package api
 
 import (
 	"github.com/gin-gonic/gin"
+	"web_publisher/internal/models"
 )
 
-func StartAPIV2() {
+func StartAPIV2(ginCfg *models.GinConfig) {
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.Default()
-
-	ServerGroup := router.Group("/server")
-	ServerGroup.POST("/update", HandleUpdateConfigV2(nil))
-	ServerGroup.POST("/add", HandlerAddConfigV2(nil))
-	ServerGroup.POST("/delete", HandlerDeleteConfigV2(nil))
-	ServerGroup.GET("/get", HandlerGetConfigV2(nil))
-	//ServerGroup.GET("/getAll", HandlerGetAllConfigs(configUpdater))
-	err := router.Run("localhost:8080")
+	// server === config in tarantool
+	serverGroup := router.Group("/config")
+	serverGroup.POST("/new_config", boba)
+	serverGroup.POST("/change_config", boba)
+	serverGroup.POST("/delete_config", boba)
+	serverGroup.GET("/get_config", boba)
+	processGroup := router.Group("/process")
+	// Ручки на добавление нет, потому что конфиг процесса получаем при обогащении
+	// Но хранить процессы необходимо, поскольку есть другие ручки и он нужен для горутин
+	processGroup.POST("/change_process", boba)
+	processGroup.POST("/delete_process", boba)
+	processGroup.GET("get_process", boba)
+	err := router.Run(ginCfg.Host + ":" + ginCfg.Port)
 	if err != nil {
 		return
 	}
+}
+
+func boba(c *gin.Context) {
+	c.String(200, "Hello world")
 }

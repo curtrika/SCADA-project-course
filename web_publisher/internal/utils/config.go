@@ -51,6 +51,28 @@ func ParseConfig(configFileName string) (*models.Config, error) {
 	return &config, nil
 }
 
+func ParseGinConfig(configFileName string) (*models.GinConfig, error) {
+	relativePath, err := findFile(configFileName)
+	if err != nil {
+		log.Panic(err)
+	}
+
+	// Читаем файл
+	data, err := os.ReadFile(relativePath)
+	if err != nil {
+		return nil, err
+	}
+
+	// Разбираем JSON
+	var config models.GinConfig
+	err = json.Unmarshal(data, &config)
+	if err != nil {
+		return nil, err
+	}
+
+	return &config, nil
+}
+
 func Contains(arr []string, str string) bool {
 	for _, a := range arr {
 		if a == str {

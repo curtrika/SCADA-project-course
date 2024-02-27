@@ -13,18 +13,18 @@ import (
 func main() {
 	cfgUpdater := configUpdate.NewConfigUpdater()
 	var cfg *models.Config
+
 	cfg, err := utils.ParseConfig("config.json")
+	ginCfg, err := utils.ParseGinConfig("gin_config.json")
 	if err != nil {
 		logrus.Warnf("can't parse config, exiting..")
 		return
 	}
 
-	//tarantoolCli := new(configUpdate.TarantoolClient)
-	//tarantoolCli.Configure(context.Background())
-
 	// Установка начальной конфигурации
 	cfgUpdater.AddConfig(cfg)
 	go api.StartAPI(cfgUpdater)
+	api.StartAPIV2(ginCfg)
 	logrus.Info("Api started")
 	ctx, cancel := context.WithCancel(context.Background())
 	go publisher.ProcessConfiguration(ctx, cfgUpdater)
@@ -42,7 +42,7 @@ TODO
 	3 ретрая, sleep на 2 секунды в обогащении конфига через тарантул
 	interface configUpdater для имплемента в publisher
 	разделение зависимостей
-	
+
 
 main
 	инициализация конфига

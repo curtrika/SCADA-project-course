@@ -10,6 +10,11 @@ type Config struct {
 	NeedSubNodeDisplayName []string `json:"NeedSubNodeDisplayName"`
 }
 
+type GinConfig struct {
+	Host string `json:"host"`
+	Port string `json:"port"`
+}
+
 type ServerConfig struct {
 	ServerURL      string `json:"url_server"`
 	ProcessName    string `json:"process_name"`
