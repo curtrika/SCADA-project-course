@@ -7,7 +7,7 @@ function ValueBaseSpace.new()
         { name = 'url_server', type = 'string', is_nullable = false },
         { name = 'machine_name', type = 'string', is_nullable = false },
         { name = 'process_name', type = 'string', is_nullable = false },
-    }, if_not_exists = true, field_count = 2, is_sync = true })
+    }, if_not_exists = true, field_count = 3, is_sync = true })
 
     value_base_space:create_index('primary', {
         type = 'tree',
