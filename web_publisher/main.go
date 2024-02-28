@@ -1,20 +1,12 @@
 package main
 
 import (
-	"context"
 	"github.com/sirupsen/logrus"
-	"web_publisher/internal/api"
-	"web_publisher/internal/configUpdate"
-	"web_publisher/internal/models"
-	"web_publisher/internal/publisher"
+	"web_publisher/internal/api_client"
 	"web_publisher/internal/utils"
 )
 
 func main() {
-	cfgUpdater := configUpdate.NewConfigUpdater()
-	var cfg *models.Config
-
-	cfg, err := utils.ParseConfig("config.json")
 	ginCfg, err := utils.ParseGinConfig("gin_config.json")
 	if err != nil {
 		logrus.Warnf("can't parse config, exiting..")
@@ -22,16 +14,16 @@ func main() {
 	}
 
 	// Установка начальной конфигурации
-	cfgUpdater.AddConfig(cfg)
-	go api.StartAPI(cfgUpdater)
-	api.StartAPIV2(ginCfg)
-	logrus.Info("Api started")
-	ctx, cancel := context.WithCancel(context.Background())
-	go publisher.ProcessConfiguration(ctx, cfgUpdater)
 
-	logrus.Info("Monitoring started.")
-	logrus.Info("Waiting for shutdown..")
-	utils.WaitForShutdown(ctx, cancel)
+	apiServer := api_client.NewAPIService()
+	apiServer.StartAPIV2(ginCfg)
+	logrus.Info("Api started")
+	//ctx, cancel := context.WithCancel(context.Background())
+	//go publisher.ProcessConfiguration(ctx, cfgUpdater)
+	//
+	//logrus.Info("Monitoring started.")
+	//logrus.Info("Waiting for shutdown..")
+	//utils.WaitForShutdown(ctx, cancel)
 }
 
 //TODO убрать hardcode url and port for gin server
