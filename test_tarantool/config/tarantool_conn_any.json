@@ -1,0 +1,23 @@
+{
+  "IsLeaderOnly": false,
+  "Configs": [
+    {
+      "TarantoolURL": "localhost:3303",
+      "MonitoringURL": "http://localhost:8001/api/ping",
+      "Login":         "tarantoolAdmin",
+      "Password":      "123"
+    },
+    {
+      "TarantoolURL": "localhost:3304",
+      "MonitoringURL": "http://localhost:8002/api/ping",
+      "Login":         "tarantoolAdmin",
+      "Password":      "123"
+    },
+    {
+      "TarantoolURL": "localhost:3305",
+      "MonitoringURL": "http://localhost:8003/api/ping",
+      "Login":         "tarantoolAdmin",
+      "Password":      "123"
+    }
+  ]
+}

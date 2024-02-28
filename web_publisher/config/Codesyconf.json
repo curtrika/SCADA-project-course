@@ -1,0 +1,11 @@
+{
+  "Endpoint": "localhost:4840",
+  "Policy": "None",
+  "Mode": "None",
+  "CertFile": "",
+  "KeyFile": "",
+  "NeedNodeDisplayName": "DeviceSet",
+  "NeedSubNodeDisplayName": [
+    "ABOABA"
+  ]
+}
