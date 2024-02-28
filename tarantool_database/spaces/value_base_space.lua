@@ -20,21 +20,25 @@ end
 --- @param request {url_server: string, machine_name: string, process_name: string}
 function ValueBaseSpace.AddSpace(request)
     local req = request:json()
-    log.info("start")
-    log.info("insert complited")
-    if box.space.value_base_space:get{req.url_server, req.machine_name, req.process_name} ~=nil then
+    local url_server = tostring(req.url_server)
+    local machine_name = tostring(req.machine_name)
+    local process_name = tostring(req.process_name)
+    if box.space.value_base_space:get{url_server, machine_name, process_name} ~=nil then
         return utils.responseError("Duplicate space", 402)
     end
-    createNewSpace(req.url_server, req.machine_name, req.process_name)
-    createIndexAndSeq(req.url_server, req.machine_name, req.process_name)
-    box.space.value_base_space:insert { req.url_server, req.machine_name, req.process_name }
+    createNewSpace(url_server, machine_name, process_name)
+    createIndexAndSeq(url_server, machine_name, process_name)
+    box.space.value_base_space:insert { url_server, machine_name, process_name }
     return utils.responseRaw(nil)
 end
 
 --- @param request {url_server: string, machine_name: string, process_name: string}
 function ValueBaseSpace.DeleteSpace(request)
     local req = request:json()
-    if box.space.value_base_space:get { req.url_server, req.machine_name, req.process_name } == nil then
+    local url_server = tostring(req.url_server)
+    local machine_name = tostring(req.machine_name)
+    local process_name = tostring(req.process_name)
+    if box.space.value_base_space:get { url_server, machine_name, process_name } == nil then
         return utils.responseError('Space not exists', 402)
     end
     box.begin()
@@ -68,6 +72,7 @@ function createNewSpace(url_server, machine_name, process_name)
     local process = box.space.processes:get { process_name }
     local nodes_types = process.nodes_names
     local mapping = {}
+    log.info(url_server)
     for j, val in pairs(nodes_types) do
         table.insert(mapping, { [j] = val })
     end
