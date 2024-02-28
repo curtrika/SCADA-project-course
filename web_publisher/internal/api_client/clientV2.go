@@ -1,16 +1,16 @@
-package api
+package api_client
 
 import (
 	"github.com/gin-gonic/gin"
 	"web_publisher/internal/models"
 )
 
-func StartAPIV2(ginCfg *models.GinConfig) {
+func (s *APIService) StartAPIV2(ginCfg *models.GinConfig) {
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.Default()
 	// server === config in tarantool
 	serverGroup := router.Group("/config")
-	serverGroup.POST("/new_config", boba)
+	serverGroup.POST("/new_config", s.AddServerConfig())
 	serverGroup.POST("/change_config", boba)
 	serverGroup.POST("/delete_config", boba)
 	serverGroup.GET("/get_config", boba)

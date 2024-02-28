@@ -1,4 +1,4 @@
-package api
+package api_client
 
 import (
 	"github.com/gin-gonic/gin"

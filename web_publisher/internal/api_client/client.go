@@ -1,4 +1,4 @@
-package api
+package api_client
 
 import (
 	"fmt"
@@ -8,7 +8,7 @@ import (
 	"web_publisher/internal/models"
 )
 
-func HandleUpdateConfigV2(cfgUpdater *configUpdate.ConfigUpdater) func(c *gin.Context) {
+func HandleUpdateConfig(cfgUpdater *configUpdate.ConfigUpdater) func(c *gin.Context) {
 	return func(c *gin.Context) {
 		c.Writer.Header().Set("Content-Type", "application/json")
 
@@ -18,7 +18,6 @@ func HandleUpdateConfigV2(cfgUpdater *configUpdate.ConfigUpdater) func(c *gin.Co
 			c.JSON(http.StatusBadRequest, errorResponse(err))
 			return
 		}
-		fmt.Println(NewConfig)
 		err := cfgUpdater.UpdateConfig(&NewConfig)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, errorResponse(err))
@@ -27,7 +26,7 @@ func HandleUpdateConfigV2(cfgUpdater *configUpdate.ConfigUpdater) func(c *gin.Co
 	}
 }
 
-func HandlerAddConfigV2(cfgUpdater *configUpdate.ConfigUpdater) func(c *gin.Context) {
+func HandlerAddConfig(cfgUpdater *configUpdate.ConfigUpdater) func(c *gin.Context) {
 	return func(c *gin.Context) {
 		c.Writer.Header().Set("Content-Type", "application/json")
 
@@ -37,13 +36,12 @@ func HandlerAddConfigV2(cfgUpdater *configUpdate.ConfigUpdater) func(c *gin.Cont
 			c.JSON(http.StatusBadRequest, errorResponse(err))
 			return
 		}
-		fmt.Println(configToAdd)
 		cfgUpdater.AddConfig(&configToAdd)
 		c.JSON(http.StatusOK, gin.H{"message": "New config added successfully"})
 	}
 }
 
-func HandlerDeleteConfigV2(cfgUpdater *configUpdate.ConfigUpdater) func(c *gin.Context) {
+func HandlerDeleteConfig(cfgUpdater *configUpdate.ConfigUpdater) func(c *gin.Context) {
 	return func(c *gin.Context) {
 		c.Writer.Header().Set("Content-Type", "application/json")
 
@@ -60,7 +58,7 @@ func HandlerDeleteConfigV2(cfgUpdater *configUpdate.ConfigUpdater) func(c *gin.C
 	}
 }
 
-func HandlerGetConfigV2(cfgUpdater *configUpdate.ConfigUpdater) func(c *gin.Context) {
+func HandlerGetConfig(cfgUpdater *configUpdate.ConfigUpdater) func(c *gin.Context) {
 	return func(c *gin.Context) {
 		c.Writer.Header().Set("Content-Type", "application/json")
 
@@ -80,7 +78,7 @@ func HandlerGetConfigV2(cfgUpdater *configUpdate.ConfigUpdater) func(c *gin.Cont
 	}
 }
 
-func HandlerGetAllConfigsV2(cfgUpdater *configUpdate.ConfigUpdater) func(c *gin.Context) {
+func HandlerGetAllConfigs(cfgUpdater *configUpdate.ConfigUpdater) func(c *gin.Context) {
 	return func(c *gin.Context) {
 		c.Writer.Header().Set("Content-Type", "application/json")
 
