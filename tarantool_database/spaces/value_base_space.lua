@@ -21,10 +21,13 @@ end
 function ValueBaseSpace.AddSpace(request)
     local req = request:json()
     log.info("start")
-    box.space.value_base_space:insert { req.url_server, req.machine_name, req.process_name }
     log.info("insert complited")
+    if box.space.value_base_space:get{req.url_server, req.machine_name, req.process_name} ~=nil then
+        return utils.responseError("Duplicate space", 402)
+    end
     createNewSpace(req.url_server, req.machine_name, req.process_name)
     createIndexAndSeq(req.url_server, req.machine_name, req.process_name)
+    box.space.value_base_space:insert { req.url_server, req.machine_name, req.process_name }
     return utils.responseRaw(nil)
 end
 
@@ -64,10 +67,9 @@ function createNewSpace(url_server, machine_name, process_name)
     local space_name = 'space_' .. url_server .. '_' .. machine_name .. '_' .. process_name
     local process = box.space.processes:get { process_name }
     local nodes_types = process.nodes_names
-    local nodes_names = process.browse_name_sub_node
     local mapping = {}
-    for _, val in pairs(nodes_names) do
-        table.insert(mapping, { [val] = nodes_types[val] })
+    for j, val in pairs(nodes_types) do
+        table.insert(mapping, { [j] = val })
     end
     local fields = {
         { name = 'log_id', type = 'integer', is_nullable = false },
