@@ -31,7 +31,6 @@ func ParseConfig(configFileName string) (*models.Config, error) {
 	return &config, nil
 }
 
-// TODO Переписать на отдельную ноду
 func Contains(arr []string, str string) bool {
 	for _, a := range arr {
 		if a == str {
