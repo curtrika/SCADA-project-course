@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"reflect"
 	"web_publisher/internal/models"
 )
 
@@ -103,7 +104,7 @@ func findFile(filename string) (string, error) {
 	return result, nil
 }
 
-func KeysToSlice(m map[string]any) ([]string, error) {
+func KeysToSlice(m map[string]reflect.Type) ([]string, error) {
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)

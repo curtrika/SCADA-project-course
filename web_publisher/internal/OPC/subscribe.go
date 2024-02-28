@@ -6,7 +6,9 @@ import (
 	"github.com/AlexandrLevkovets/opcua"
 	"github.com/AlexandrLevkovets/opcua/id"
 	"github.com/AlexandrLevkovets/opcua/ua"
+	"github.com/sirupsen/logrus"
 	"log"
+	"reflect"
 	"web_publisher/internal/models"
 	"web_publisher/internal/utils"
 )
@@ -72,7 +74,7 @@ func subscribeOnChangesOfNode(ctx context.Context, c *opcua.Client, nodeID *ua.N
 	return sub, notifyCh, nil
 }
 
-func SubscribeToNodes(ctx context.Context, client *opcua.Client, NeedSubNodeDisplayNameMap map[string]any, nodes []models.NodeDef) (<-chan *opcua.PublishNotificationData, []*opcua.Subscription, map[uint32]string, error) {
+func SubscribeToNodes(ctx context.Context, client *opcua.Client, NeedSubNodeDisplayNameMap map[string]reflect.Type, nodes []models.NodeDef) (<-chan *opcua.PublishNotificationData, []*opcua.Subscription, map[uint32]string, error) {
 	var notifyChArray []<-chan *opcua.PublishNotificationData
 	var subscriptionArray []*opcua.Subscription
 	//var subMap = make(map[uint32]*ua.NodeID)
@@ -84,6 +86,7 @@ func SubscribeToNodes(ctx context.Context, client *opcua.Client, NeedSubNodeDisp
 		if utils.Contains(keys, value.BrowseName) {
 			subscription, notifyCh, err := subscribeOnChangesOfNode(ctx, client, value.NodeID, false)
 			if err != nil {
+				logrus.Warnf("got error while subscribing to nodes")
 				return nil, nil, nil, err
 			}
 			notifyChArray = append(notifyChArray, notifyCh)
