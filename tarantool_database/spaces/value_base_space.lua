@@ -20,18 +20,25 @@ end
 --- @param request {url_server: string, machine_name: string, process_name: string}
 function ValueBaseSpace.AddSpace(request)
     local req = request:json()
-    log.info("start")
-    box.space.value_base_space:insert { req.url_server, req.machine_name, req.process_name }
-    log.info("insert complited")
-    createNewSpace(req.url_server, req.machine_name, req.process_name)
-    createIndexAndSeq(req.url_server, req.machine_name, req.process_name)
+    local url_server = tostring(req.url_server)
+    local machine_name = tostring(req.machine_name)
+    local process_name = tostring(req.process_name)
+    if box.space.value_base_space:get{url_server, machine_name, process_name} ~=nil then
+        return utils.responseError("Duplicate space", 402)
+    end
+    createNewSpace(url_server, machine_name, process_name)
+    createIndexAndSeq(url_server, machine_name, process_name)
+    box.space.value_base_space:insert { url_server, machine_name, process_name }
     return utils.responseRaw(nil)
 end
 
 --- @param request {url_server: string, machine_name: string, process_name: string}
 function ValueBaseSpace.DeleteSpace(request)
     local req = request:json()
-    if box.space.value_base_space:get { req.url_server, req.machine_name, req.process_name } == nil then
+    local url_server = tostring(req.url_server)
+    local machine_name = tostring(req.machine_name)
+    local process_name = tostring(req.process_name)
+    if box.space.value_base_space:get { url_server, machine_name, process_name } == nil then
         return utils.responseError('Space not exists', 402)
     end
     box.begin()
@@ -41,7 +48,6 @@ function ValueBaseSpace.DeleteSpace(request)
     --function of creation of delete space
     return utils.responseRaw(nil)
 end
-
 
 function createIndexAndSeq(url_server, machine_name, process_name)
     local space_name = 'space_' .. url_server .. '_' .. machine_name .. '_' .. process_name
@@ -60,18 +66,21 @@ function createIndexAndSeq(url_server, machine_name, process_name)
     })
 end
 
-
 function createNewSpace(url_server, machine_name, process_name)
     log.info("space creation")
     local space_name = 'space_' .. url_server .. '_' .. machine_name .. '_' .. process_name
     local process = box.space.processes:get { process_name }
     local nodes_types = process.nodes_names
-    local nodes_names = process.browse_name_sub_node
     local mapping = {}
-    for _, val in pairs(nodes_names) do
-        table.insert(mapping, { [val] = nodes_types[val] })
+    log.info(url_server)
+    for j, val in pairs(nodes_types) do
+        table.insert(mapping, { [j] = val })
     end
-    local fields = { { name = 'log_id', type = 'integer', is_nullable = false }, { name = 'dt', type = 'string', is_nullable = false }, { name = 'dt_unix', type = 'integer', is_nullable = false } }
+    local fields = {
+        { name = 'log_id', type = 'integer', is_nullable = false },
+        { name = 'dt', type = 'string', is_nullable = false },
+        { name = 'dt_unix', type = 'integer', is_nullable = false }
+    }
     for i = 1, #mapping do
         for j, val in pairs(mapping[i]) do
             table.insert(fields, {
@@ -88,10 +97,10 @@ end
 
 function createFunctionsForSpace(space_name, process_name)
     _G[space_name .. '_import_data'] = function(data)
-        local insert_data = {}
+        local insert_data = {nil}
         local process = box.space.processes:get { process_name }
-        local nodes_names = process.browse_name_sub_node
-        local fields = {nil}
+        local nodes_names = process.nodes_names
+        local fields = {'dt', 'dt_unix'}
         for _, val in pairs(nodes_names) do
             table.insert(fields, val)
         end
@@ -104,7 +113,7 @@ function createFunctionsForSpace(space_name, process_name)
     server:route({ path = 'api/'.. "get_data_by_date_from" ..space_name, method = 'GET' }, function(request)
         local req = request:json()
         local unix = utils.toUnix(req.date)
-        local finalTable = box.space[space_name].index.dt_unix_idx:select({unix}, {iterator='GE'})
+        local finalTable = box.space[space_name].index.dt_unix_idx:select({ unix }, { iterator = 'GE' })
         if finalTable ~= nil and #finalTable > 0 then
             return utils.responseRaw(finalTable)
         end
