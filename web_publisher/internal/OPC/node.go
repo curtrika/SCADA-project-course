@@ -10,8 +10,8 @@ import (
 	"web_publisher/internal/models"
 )
 
-func GetMainNodeID(client *opcua.Client, cfg models.Config) (*ua.NodeID, error) {
-	nodeID, err := GetAllFoldersFromServer(client, cfg.NeedNodeDisplayName)
+func GetMainNodeID(client *opcua.Client, cfg models.MachineConfig) (*ua.NodeID, error) {
+	nodeID, err := GetAllFoldersFromServer(client, cfg.BrowseNameMainNode)
 	if err != nil {
 		return nil, err
 	}

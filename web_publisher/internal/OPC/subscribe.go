@@ -72,13 +72,16 @@ func subscribeOnChangesOfNode(ctx context.Context, c *opcua.Client, nodeID *ua.N
 	return sub, notifyCh, nil
 }
 
-func SubscribeToNodes(ctx context.Context, client *opcua.Client, cfg models.Config, nodes []models.NodeDef) (<-chan *opcua.PublishNotificationData, []*opcua.Subscription, map[uint32]string, error) {
+func SubscribeToNodes(ctx context.Context, client *opcua.Client, NeedSubNodeDisplayNameMap map[string]any, nodes []models.NodeDef) (<-chan *opcua.PublishNotificationData, []*opcua.Subscription, map[uint32]string, error) {
 	var notifyChArray []<-chan *opcua.PublishNotificationData
 	var subscriptionArray []*opcua.Subscription
 	//var subMap = make(map[uint32]*ua.NodeID)
 	var subMap = make(map[uint32]string)
+	// KeysToSlice необходим, чтобы получить слайс тех нод, на которые мы подписываемся
+	// из структуры, полученной из тарантула (промапленной)
+	keys, _ := utils.KeysToSlice(NeedSubNodeDisplayNameMap)
 	for _, value := range nodes {
-		if utils.Contains(cfg.NeedSubNodeDisplayName, value.BrowseName) {
+		if utils.Contains(keys, value.BrowseName) {
 			subscription, notifyCh, err := subscribeOnChangesOfNode(ctx, client, value.NodeID, false)
 			if err != nil {
 				return nil, nil, nil, err

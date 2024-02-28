@@ -102,3 +102,11 @@ func findFile(filename string) (string, error) {
 	}
 	return result, nil
 }
+
+func KeysToSlice(m map[string]any) ([]string, error) {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	return keys, nil
+}
