@@ -21,10 +21,13 @@ end
 function ValueBaseSpace.AddSpace(request)
     local req = request:json()
     log.info("start")
-    box.space.value_base_space:insert { req.url_server, req.machine_name, req.process_name }
     log.info("insert complited")
+    if box.space.value_base_space:get{req.url_server, req.machine_name, req.process_name} ~=nil then
+        return utils.responseError("Duplicate space", 402)
+    end
     createNewSpace(req.url_server, req.machine_name, req.process_name)
     createIndexAndSeq(req.url_server, req.machine_name, req.process_name)
+    box.space.value_base_space:insert { req.url_server, req.machine_name, req.process_name }
     return utils.responseRaw(nil)
 end
 
