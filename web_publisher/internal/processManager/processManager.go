@@ -8,14 +8,19 @@ import (
 	"github.com/sirupsen/logrus"
 	"log"
 	"reflect"
+	"strings"
 	"sync"
+	"time"
 	opcClient "web_publisher/internal/OPC"
 	"web_publisher/internal/models"
 	"web_publisher/internal/tarantool_db_client"
+	"web_publisher/internal/tarantool_http_client"
+	"web_publisher/internal/utils"
 )
 
 type ProcessManager struct {
 	tarantoolLeader tarantool_db_client.TarantoolDBClient
+	tarantoolApi    tarantool_http_client.TarantoolHTTPClient
 	mu              sync.Mutex
 	CurrentConfigs  map[string]*models.MachineConfig
 	processes       map[string]*Process
@@ -30,9 +35,11 @@ type Process struct {
 }
 
 func NewProcessManager(ctx context.Context) *ProcessManager {
-	tarantoolAPi := tarantool_db_client.GetTarantoolDBClientByKey("tarantool_conn_leader.json")(ctx, true)
+	tarantoolLeader := tarantool_db_client.GetTarantoolDBClientByKey("tarantool_conn_leader.json")(ctx, true)
+	tarantoolApi := tarantool_http_client.GetTarantoolHTTPClient("tarantool_api.json")(ctx)
 	return &ProcessManager{
-		tarantoolLeader: tarantoolAPi,
+		tarantoolLeader: tarantoolLeader,
+		tarantoolApi:    tarantoolApi,
 		mu:              sync.Mutex{},
 		CurrentConfigs:  make(map[string]*models.MachineConfig),
 		processes:       make(map[string]*Process),
@@ -151,20 +158,154 @@ func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua
 			case *ua.DataChangeNotification:
 				for _, item := range x.MonitoredItems {
 					data := item.Value.Value.Value()
-					log.Printf("[%v]Got item to monitor with sub node name %v = %v", endpoint, subMap[res.SubscriptionID], data)
+					//log.Printf("[%v]Got item to monitor with sub node name %v = %v", endpoint, subMap[res.SubscriptionID], data)
 					dataMap[subMap[res.SubscriptionID]] = data
 					currCfg := pm.CurrentConfigs[endpoint]
-					functionName := "space_" + currCfg.ServerURL + "_" + currCfg.MachineName + "_" + currCfg.ProcessName
+					fmt.Println(dataMap)
+					functionName := "space_" + utils.RemoveColon(currCfg.ServerURL) + "_" + currCfg.MachineName + "_" + currCfg.ProcessName
 					var dataTar struct {
 						Body string `msgpack:"body"`
 					}
-					fmt.Println(currCfg, functionName)
-					err := pm.tarantoolLeader.CallWithOutput(functionName+"_import_data", []interface{}{}, []interface{}{&dataTar})
+					_, _, err := pm.tarantoolApi.Call("/api/spaces/create_space", struct {
+						ServerURL   string `json:"url_server"`
+						MachineName string `json:"machine_name"`
+						ProcessName string `json:"process_name"`
+					}{
+						ServerURL:   utils.RemoveColon(currCfg.ServerURL),
+						MachineName: currCfg.MachineName,
+						ProcessName: currCfg.ProcessName,
+					})
+					//if err != nil {
+					//	fmt.Println("unable to call api", err)
+					//}
+					dynamicStrcut := DynamicStruct(dataMap)
+
+					currentTime := time.Now()
+					dateTimeString := currentTime.Format("2006-01-02 15:04:05")
+					//fmt.Println("DateTime String:", dateTimeString)
+					unixTime := currentTime.Unix()
+					extendedStruct := ExtendDynamicStruct(dynamicStrcut, "dt", dateTimeString, "dt")
+					extendedStruct = ExtendDynamicStruct(extendedStruct, "unix", unixTime, "dt_unix")
+					// Выводим теги msgpack для всех полей структуры
+					PrintStructTags(extendedStruct)
+					err = pm.tarantoolLeader.CallWithOutput(functionName+"_import_data", []interface{}{extendedStruct}, []interface{}{&dataTar})
 					if err != nil {
-						logrus.Warnf("error with pavuk, err :%v", err)
+						logrus.Warnf("[%v]error with pavuk, err :%v", functionName+"_import_data", err)
 					}
 				}
 			}
 		}
 	}
+}
+
+func DynamicStruct(dataMap map[string]interface{}) interface{} {
+	fields := make([]reflect.StructField, 0, len(dataMap))
+	for key, value := range dataMap {
+		var fieldType reflect.Type
+		switch v := value.(type) {
+		case int:
+			fieldType = reflect.TypeOf(int(0))
+		case float64:
+			fieldType = reflect.TypeOf(float64(0))
+		case string:
+			fieldType = reflect.TypeOf("")
+		case float32:
+			fieldType = reflect.TypeOf(float32(0))
+		default:
+			fmt.Printf("Unsupported type for key %s: %T\n", key, v)
+			continue
+		}
+		exportedKey := strings.Title(key)
+		fields = append(fields, reflect.StructField{
+			Name: exportedKey,
+			Type: fieldType,
+			Tag:  reflect.StructTag(fmt.Sprintf(`json:"%s" msgpack:"%s"`, exportedKey, key)),
+		})
+	}
+	dynamicStructType := reflect.StructOf(fields)
+
+	dynamicStructValue := reflect.New(dynamicStructType).Elem()
+
+	for key, value := range dataMap {
+		exportedKey := strings.Title(key)
+		field := dynamicStructValue.FieldByName(exportedKey)
+		switch v := value.(type) {
+		case int:
+			field.SetInt(int64(v))
+		case float64:
+			field.SetFloat(v)
+		case string:
+			field.SetString(v)
+		case float32:
+			field.SetFloat(float64(v))
+		default:
+			fmt.Printf("Unsupported type for key %s: %T\n", key, v)
+		}
+	}
+
+	return dynamicStructValue.Interface()
+}
+
+// ExtendDynamicStruct добавляет новое поле в структуру, созданную с помощью DynamicStruct.
+func ExtendDynamicStruct(dynamicStruct interface{}, newFieldName string, newFieldValue interface{}, msgpackTag string) interface{} {
+	dynamicStructValue := reflect.ValueOf(dynamicStruct)
+	dynamicStructType := dynamicStructValue.Type()
+
+	// Создаем новую структуру, которая включает в себя все поля из исходной структуры, а также новое поле.
+	newFields := make([]reflect.StructField, dynamicStructType.NumField()+1)
+	for i := 0; i < dynamicStructType.NumField(); i++ {
+		field := dynamicStructType.Field(i)
+		newFields[i] = field
+	}
+
+	// Добавляем новое поле с указанным тегом msgpack.
+	newFieldType := reflect.TypeOf(newFieldValue)
+	newFields[len(newFields)-1] = reflect.StructField{
+		Name: strings.Title(newFieldName),
+		Type: newFieldType,
+		Tag:  reflect.StructTag(fmt.Sprintf(`msgpack:"%s"`, msgpackTag)),
+	}
+
+	newStructType := reflect.StructOf(newFields)
+	newStructValue := reflect.New(newStructType).Elem()
+
+	// Копируем значения из исходной структуры в новую структуру.
+	for i := 0; i < dynamicStructType.NumField(); i++ {
+		field := dynamicStructType.Field(i)
+		newStructValue.FieldByName(field.Name).Set(dynamicStructValue.Field(i))
+	}
+
+	// Устанавливаем значение для нового поля.
+	newStructValue.FieldByName(strings.Title(newFieldName)).Set(reflect.ValueOf(newFieldValue))
+
+	return newStructValue.Interface()
+}
+
+// PrintStructTags выводит имена и теги msgpack для всех полей структуры.
+func PrintStructTags(structValue interface{}) {
+	structType := reflect.TypeOf(structValue)
+	for i := 0; i < structType.NumField(); i++ {
+		field := structType.Field(i)
+		msgpackTag := field.Tag.Get("msgpack")
+		fmt.Printf("Field: %s, msgpack tag: %s\n", field.Name, msgpackTag)
+	}
+}
+
+func main() {
+	// Исходная карта с разными типами значений
+	dataMap := map[string]interface{}{
+		"vrLevelA": 50,
+		"vrLevelB": 86.60254,
+		"vrLevelC": "Some string",
+		"vrLevelD": float32(123.45),
+	}
+
+	// Создаем структуру с помощью DynamicStruct
+	dynamicStruct := DynamicStruct(dataMap)
+
+	// Добавляем новое поле в структуру с помощью ExtendDynamicStruct
+	extendedStruct := ExtendDynamicStruct(dynamicStruct, "dt", "2023-04-01", "dt")
+
+	// Выводим теги msgpack для всех полей структуры
+	PrintStructTags(extendedStruct)
 }

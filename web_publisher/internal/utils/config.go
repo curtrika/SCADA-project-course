@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"web_publisher/internal/models"
 )
 
@@ -110,4 +111,8 @@ func KeysToSlice(m map[string]reflect.Type) ([]string, error) {
 		keys = append(keys, k)
 	}
 	return keys, nil
+}
+
+func RemoveColon(s string) string {
+	return strings.Replace(s, ":", "", -1)
 }

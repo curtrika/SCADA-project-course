@@ -4,11 +4,9 @@ import (
 	"context"
 	"fmt"
 	"github.com/AlexandrLevkovets/opcua"
-	"github.com/AlexandrLevkovets/opcua/ua"
 	"log"
 	"publisher_to_tarantool/models"
 	"publisher_to_tarantool/utils"
-	"time"
 )
 
 func main() {
@@ -44,14 +42,17 @@ func main() {
 	var nodes []models.NodeDef
 	// Получение всех внутренних нод по айдишнику главной
 	nodes, err = utils.BrowseAllNodesFromHandler(client, nodeID.NodeID)
-	fmt.Println(nodes)
-	if err != nil {
-		log.Panic(err)
+	fmt.Println(nodes[0], nodes[1])
+	for _, value := range nodes {
+		fmt.Printf("Name: %v\n", value.BrowseName)
 	}
-	//// Подписочки)))
+	//if err != nil {
+	//	log.Panic(err)
+	//}
+	////// Подписочки)))
 	var notifyChArray []<-chan *opcua.PublishNotificationData
 	var subscriptionArray []*opcua.Subscription
-	var subMap = make(map[uint32]*ua.NodeID)
+	var subMap = make(map[uint32]string)
 	for _, value := range nodes {
 		if utils.Contains(cfg.NeedSubNodeDisplayName, value.BrowseName) {
 			subscription, notifyCh, err := utils.SubscribeOnChangesOfNode(ctx, client, value.NodeID, false)
@@ -60,40 +61,40 @@ func main() {
 			}
 			notifyChArray = append(notifyChArray, notifyCh)
 			subscriptionArray = append(subscriptionArray, subscription)
-			subMap[subscription.SubscriptionID] = value.NodeID
+			subMap[subscription.SubscriptionID] = value.BrowseName
 		}
 	}
-	notifyCh := utils.MergeWait(notifyChArray...)
-	defer func() {
-		for _, subscription := range subscriptionArray {
-			err := utils.CancelSubscribe(ctx, subscription)
-			if err != nil {
-				log.Panic(err)
-			}
-		}
-	}()
-	timeout := time.After(30 * time.Second)
-	for {
-		select {
-		case <-timeout:
-			log.Println("Timeout reached. Exiting.")
-			return
-		case res := <-notifyCh:
-			if res.Error != nil {
-				log.Print(res.Error)
-				continue
-			}
-			switch x := res.Value.(type) {
-			case *ua.DataChangeNotification:
-				for _, item := range x.MonitoredItems {
-					data := item.Value.Value.Value()
-					log.Printf("MonitoredItem with client handle,  %v = %v", subMap[res.SubscriptionID], data)
-				}
-			default:
-				log.Printf("what's this publish result? %T", res.Value)
-			}
-		}
-	}
+	//notifyCh := utils.MergeWait(notifyChArray...)
+	//defer func() {
+	//	for _, subscription := range subscriptionArray {
+	//		err := utils.CancelSubscribe(ctx, subscription)
+	//		if err != nil {
+	//			log.Panic(err)
+	//		}
+	//	}
+	//}()
+	//timeout := time.After(30 * time.Second)
+	//for {
+	//	select {
+	//	case <-timeout:
+	//		log.Println("Timeout reached. Exiting.")
+	//		return
+	//	case res := <-notifyCh:
+	//		if res.Error != nil {
+	//			log.Print(res.Error)
+	//			continue
+	//		}
+	//		switch x := res.Value.(type) {
+	//		case *ua.DataChangeNotification:
+	//			for _, item := range x.MonitoredItems {
+	//				data := item.Value.Value.Value()
+	//				log.Printf("MonitoredItem with client handle,  %v = %v", subMap[res.SubscriptionID], data)
+	//			}
+	//		default:
+	//			log.Printf("what's this publish result? %T", res.Value)
+	//		}
+	//	}
+	//}
 }
 
 //1. мейн разделить на две функции

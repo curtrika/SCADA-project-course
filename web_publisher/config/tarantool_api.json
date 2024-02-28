@@ -1,5 +1,5 @@
 {
-  "IsLeaderOnly": false,
+  "IsLeaderOnly": true,
   "Configs": [
     {
       "TarantoolURL": "http://localhost:8001",
@@ -14,7 +14,7 @@
       "Password":      "123"
     },
     {
-      "TarantoolURL": "http://localhost:8002",
+      "TarantoolURL": "http://localhost:8003",
       "MonitoringURL": "http://localhost:8003/api/ping",
       "Login":         "tarantoolAdmin",
       "Password":      "123"

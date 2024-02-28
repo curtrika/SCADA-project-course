@@ -9,7 +9,7 @@ services:
       - "8001:8080"
       - "8011:8081"
     volumes:
-      - ./data/tarantool1:/var/lib/tarantool
+#      - ./data/tarantool1:/var/lib/tarantool1
       - ./config.yml:/etc/tarantool/config.yml
       - .:/opt/tarantool/:ro
     environment:
@@ -24,7 +24,7 @@ services:
       - "8002:8080"
       - "8012:8081"
     volumes:
-      - ./data/tarantool2:/var/lib/tarantool
+#      - ./data/tarantool2:/var/lib/tarantool
       - ./config.yml:/etc/tarantool/config.yml
       - .:/opt/tarantool/:ro
     environment:
@@ -39,7 +39,7 @@ services:
       - "8003:8080"
       - "8013:8081"
     volumes:
-      - ./data/tarantool3:/var/lib/tarantool
+#      - ./data/tarantool3:/var/lib/tarantool
       - ./config.yml:/etc/tarantool/config.yml
       - .:/opt/tarantool/:ro
     environment:
