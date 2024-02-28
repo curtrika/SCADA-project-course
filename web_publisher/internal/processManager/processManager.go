@@ -2,8 +2,8 @@ package processManager
 
 import (
 	"context"
-	"fmt"
 	"github.com/AlexandrLevkovets/opcua"
+	"github.com/AlexandrLevkovets/opcua/ua"
 	"github.com/sirupsen/logrus"
 	"log"
 	"sync"
@@ -79,10 +79,10 @@ func (pm *ProcessManager) processData(ctx context.Context, endpoint string) {
 	ctx, cancel := context.WithCancel(ctx)
 
 	// Сохраняем cancel функцию для возможности отмены выполнения горутины
-	cfgUpdater.Lock()
+	pm.mu.Lock()
 	cfgUpdater.CancelFuncs[endpoint] = cancel
 	currCfg := cfgUpdater.CurrentConfigs[endpoint]
-	cfgUpdater.Unlock()
+	pm.mu.Unlock()
 
 	for {
 		// Проверяем ctx.Done() для возможности отмены выполнения
@@ -90,26 +90,23 @@ func (pm *ProcessManager) processData(ctx context.Context, endpoint string) {
 		case <-ctx.Done():
 			return
 		default:
-			mainNodeID, err := OPC.GetMainNodeID(cfgUpdater.OpcClients[endpoint], *currCfg)
+			mainNodeID, err := opcClient.GetMainNodeID(cfgUpdater.OpcClients[endpoint], *currCfg)
 			// Получение всех внутренних нод по айдишнику главной
-			nodes, err := OPC.BrowseAllNodesFromHandler(cfgUpdater.OpcClients[endpoint], mainNodeID)
+			nodes, err := opcClient.BrowseAllNodesFromHandler(cfgUpdater.OpcClients[endpoint], mainNodeID)
 			if err != nil {
 				// Обработка ошибки получения узлов
 				logrus.Warnf("Error browsing nodes: %v", err)
 				continue
 			}
 			// Подписка на изменения
-			notifyCh, subList, subMap, err := OPC.SubscribeToNodes(ctx, cfgUpdater.OpcClients[endpoint], *currCfg, nodes)
+			notifyCh, subList, subMap, err := opcClient.SubscribeToNodes(ctx, cfgUpdater.OpcClients[endpoint], *currCfg, nodes)
 			if err != nil {
 				// Обработка ошибки подписки на узлы
 				logrus.Warnf("Error subscribing to nodes: %v", err)
 				continue
 			}
-			fmt.Println(subList)
 			// Мониторинг изменений
-			OPC.CloseSubscriptions(ctx, subList)
-			fmt.Println("Called close subs")
-			MonitorChanges(notifyCh, subMap, subList)
+			pm.monitorChanges(notifyCh, subMap, subList)
 		}
 	}
 }
@@ -134,7 +131,7 @@ func (pm *ProcessManager) monitorChanges(notifyCh <-chan *opcua.PublishNotificat
 		select {
 		case <-timeout:
 			log.Println("TImeout reached")
-			OPC.CloseSubscriptions(context.Background(), subList)
+			opcClient.CloseSubscriptions(context.Background(), subList)
 		case res := <-notifyCh:
 			if res.Error != nil {
 				log.Print(res.Error)
@@ -144,7 +141,7 @@ func (pm *ProcessManager) monitorChanges(notifyCh <-chan *opcua.PublishNotificat
 			case *ua.DataChangeNotification:
 				for _, item := range x.MonitoredItems {
 					data := item.Value.Value.Value()
-					log.Printf("MonitoredItem with client handle,  %v = %v, %v", subMap[res.SubscriptionID], data, x.DiagnosticInfos)
+					log.Printf("MonitoredItem with client handle,  %v = %v, %v", subMap[res.SubscriptionID], data)
 				}
 			}
 		}

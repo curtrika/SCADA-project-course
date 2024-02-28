@@ -72,11 +72,11 @@ func subscribeOnChangesOfNode(ctx context.Context, c *opcua.Client, nodeID *ua.N
 	return sub, notifyCh, nil
 }
 
-func SubscribeToNodes(ctx context.Context, client *opcua.Client, cfg models.Config, nodes []models.NodeDef) (<-chan *opcua.PublishNotificationData, []*opcua.Subscription, map[uint32]*ua.NodeID, error) {
+func SubscribeToNodes(ctx context.Context, client *opcua.Client, cfg models.Config, nodes []models.NodeDef) (<-chan *opcua.PublishNotificationData, []*opcua.Subscription, map[uint32]string, error) {
 	var notifyChArray []<-chan *opcua.PublishNotificationData
 	var subscriptionArray []*opcua.Subscription
-	var subMap = make(map[uint32]*ua.NodeID)
-
+	//var subMap = make(map[uint32]*ua.NodeID)
+	var subMap = make(map[uint32]string)
 	for _, value := range nodes {
 		if utils.Contains(cfg.NeedSubNodeDisplayName, value.BrowseName) {
 			subscription, notifyCh, err := subscribeOnChangesOfNode(ctx, client, value.NodeID, false)
@@ -85,7 +85,7 @@ func SubscribeToNodes(ctx context.Context, client *opcua.Client, cfg models.Conf
 			}
 			notifyChArray = append(notifyChArray, notifyCh)
 			subscriptionArray = append(subscriptionArray, subscription)
-			subMap[subscription.SubscriptionID] = value.NodeID
+			subMap[subscription.SubscriptionID] = value.BrowseName
 		}
 	}
 	notifyCh := utils.MergeWait(notifyChArray...)
