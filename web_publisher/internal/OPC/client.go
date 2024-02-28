@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"github.com/AlexandrLevkovets/opcua"
 	"github.com/AlexandrLevkovets/opcua/ua"
-	"web_publisher/internal/models"
 )
 
 func CloseClient(ctx context.Context, client *opcua.Client) error {
@@ -16,14 +15,14 @@ func CloseClient(ctx context.Context, client *opcua.Client) error {
 	return nil
 }
 
-func getClient(opts models.OpcUaClientFullConfig) (client *opcua.Client, error error) {
-	fullEndpoint := "opc.tcp://" + opts.Endpoint
+func getClient(endpoint string) (client *opcua.Client, error error) {
+	fullEndpoint := "opc.tcp://" + endpoint
 	ctx := context.Background()
 	allEndpoints, err := opcua.GetEndpoints(ctx, fullEndpoint)
 	if err != nil {
 		return nil, err
 	}
-	ep := opcua.SelectEndpoint(allEndpoints, opts.Policy, ua.MessageSecurityModeFromString(opts.Mode))
+	ep := opcua.SelectEndpoint(allEndpoints, "None", ua.MessageSecurityModeFromString("None"))
 	if ep == nil {
 		return nil, err
 	}
@@ -32,10 +31,10 @@ func getClient(opts models.OpcUaClientFullConfig) (client *opcua.Client, error e
 	fmt.Println("*", ep.SecurityPolicyURI, ep.SecurityMode)
 
 	options := []opcua.Option{
-		opcua.SecurityPolicy(opts.Policy),
-		opcua.SecurityModeString(opts.Mode),
-		opcua.CertificateFile(opts.CertFile),
-		opcua.PrivateKeyFile(opts.KeyFile),
+		opcua.SecurityPolicy("None"),
+		opcua.SecurityModeString("None"),
+		opcua.CertificateFile(""),
+		opcua.PrivateKeyFile(""),
 		opcua.AuthAnonymous(),
 		opcua.SecurityFromEndpoint(ep, ua.UserTokenTypeAnonymous),
 	}
@@ -50,15 +49,8 @@ func getClient(opts models.OpcUaClientFullConfig) (client *opcua.Client, error e
 	return client, nil
 }
 
-func SetupOPCUAConnection(cfg models.Config) (*opcua.Client, error) {
-	opcUaConfiguration := models.OpcUaClientFullConfig{
-		Endpoint: cfg.Endpoint,
-		Policy:   cfg.Policy,
-		Mode:     cfg.Mode,
-		CertFile: cfg.CertFile,
-		KeyFile:  cfg.KeyFile,
-	}
-	OPCClient, err := getClient(opcUaConfiguration)
+func SetupOPCUAConnection(endpoint string) (*opcua.Client, error) {
+	OPCClient, err := getClient(endpoint)
 	if err != nil {
 		return nil, err
 	}
