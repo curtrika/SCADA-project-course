@@ -64,10 +64,9 @@ function createNewSpace(url_server, machine_name, process_name)
     local space_name = 'space_' .. url_server .. '_' .. machine_name .. '_' .. process_name
     local process = box.space.processes:get { process_name }
     local nodes_types = process.nodes_names
-    local nodes_names = process.browse_name_sub_node
     local mapping = {}
-    for _, val in pairs(nodes_names) do
-        table.insert(mapping, { [val] = nodes_types[val] })
+    for j, val in pairs(nodes_types) do
+        table.insert(mapping, { [j] = val })
     end
     local fields = {
         { name = 'log_id', type = 'integer', is_nullable = false },
