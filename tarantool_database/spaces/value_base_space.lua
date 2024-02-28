@@ -105,9 +105,11 @@ function createFunctionsForSpace(space_name, process_name)
         for _, val in pairs(nodes_names) do
             table.insert(fields, val)
         end
+        log.info(fields)
         for _, field in ipairs(fields) do
             table.insert(insert_data, data[field])
         end
+        log.info(insert_data)
         box.space[space_name]:insert(insert_data)
     end
     --- @param request {date: string}
