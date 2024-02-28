@@ -2,12 +2,13 @@ package processManager
 
 import (
 	"context"
+	"fmt"
 	"github.com/AlexandrLevkovets/opcua"
 	"github.com/AlexandrLevkovets/opcua/ua"
 	"github.com/sirupsen/logrus"
 	"log"
+	"reflect"
 	"sync"
-	"time"
 	opcClient "web_publisher/internal/OPC"
 	"web_publisher/internal/models"
 	"web_publisher/internal/tarantool_db_client"
@@ -29,17 +30,18 @@ type Process struct {
 }
 
 func NewProcessManager(ctx context.Context) *ProcessManager {
-	tarantoolAPi := tarantool_db_client.GetTarantoolDBClientByKey("tarantool_api.json")(ctx, true)
+	tarantoolAPi := tarantool_db_client.GetTarantoolDBClientByKey("tarantool_conn_leader.json")(ctx, true)
 	return &ProcessManager{
 		tarantoolLeader: tarantoolAPi,
 		mu:              sync.Mutex{},
 		CurrentConfigs:  make(map[string]*models.MachineConfig),
 		processes:       make(map[string]*Process),
 		cancelFunc:      make(map[string]context.CancelFunc),
+		UpdChan:         make(chan models.MessageToCommunicate, 1),
 	}
 }
 
-func (pm *ProcessManager) StartProcess(ctx context.Context, machineConfig *models.MachineConfig, reflectMap map[string]any) {
+func (pm *ProcessManager) StartProcess(ctx context.Context, machineConfig *models.MachineConfig) {
 	pm.mu.Lock()
 	defer pm.mu.Unlock()
 	endpoint := machineConfig.ServerURL
@@ -56,7 +58,6 @@ func (pm *ProcessManager) StartProcess(ctx context.Context, machineConfig *model
 	}
 	pm.processes[mapEndpoint] = process
 	pm.CurrentConfigs[mapEndpoint] = machineCfg
-
 }
 
 func (pm *ProcessManager) ProcessConfiguration(ctx context.Context) {
@@ -64,26 +65,29 @@ func (pm *ProcessManager) ProcessConfiguration(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-pm.UpdChan:
-			message := <-pm.UpdChan
+		case message := <-pm.UpdChan:
+			logrus.Infof("Got message %v", message)
 			// Запускаем горутину для каждого endpoint
 			for endpoint := range pm.CurrentConfigs {
+				fmt.Println(pm.CurrentConfigs[endpoint])
 				go pm.processData(ctx, endpoint, message.MapAny)
 			}
 		}
 	}
 }
 
-func (pm *ProcessManager) processData(ctx context.Context, endpoint string, m map[string]any) {
+func (pm *ProcessManager) processData(ctx context.Context, endpoint string, m map[string]reflect.Type) {
 	// Создаем новый контекст и связываем его с каналом отмены
 	ctx, cancel := context.WithCancel(ctx)
 
 	// Сохраняем cancel функцию для возможности отмены выполнения горутины
 	pm.mu.Lock()
 	pm.cancelFunc[endpoint] = cancel
-	currCfg := pm.CurrentConfigs[endpoint]
+	currCfg, ok := pm.CurrentConfigs[endpoint]
+	if !ok {
+		logrus.Warnf("can't get data")
+	}
 	pm.mu.Unlock()
-
 	for {
 		// Проверяем ctx.Done() для возможности отмены выполнения
 		select {
@@ -91,6 +95,10 @@ func (pm *ProcessManager) processData(ctx context.Context, endpoint string, m ma
 			return
 		default:
 			mainNodeID, err := opcClient.GetMainNodeID(pm.processes[endpoint].OPCClient, *currCfg)
+			if err != nil {
+				logrus.Warnf("can't get main node ID, err: %v", err)
+				continue
+			}
 			// Получение всех внутренних нод по айдишнику главной
 			nodes, err := opcClient.BrowseAllNodesFromHandler(pm.processes[endpoint].OPCClient, mainNodeID)
 			if err != nil {
@@ -106,7 +114,7 @@ func (pm *ProcessManager) processData(ctx context.Context, endpoint string, m ma
 				continue
 			}
 			// Мониторинг изменений
-			pm.monitorChanges(notifyCh, subMap, subList)
+			pm.monitorChanges(endpoint, notifyCh, subMap, subList)
 		}
 	}
 }
@@ -124,14 +132,16 @@ func (pm *ProcessManager) processData(ctx context.Context, endpoint string, m ma
 
 */
 
-func (pm *ProcessManager) monitorChanges(notifyCh <-chan *opcua.PublishNotificationData, subMap map[uint32]string, subList []*opcua.Subscription) {
+func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua.PublishNotificationData, subMap map[uint32]string, subList []*opcua.Subscription) {
 	//TODO get tarantool client to save data\
-	timeout := time.After(time.Second * 10)
+	//timeout := time.After(time.Second * 10)
+	logrus.Info("Start monitoring")
+	dataMap := make(map[string]interface{})
 	for {
 		select {
-		case <-timeout:
-			log.Println("TImeout reached")
-			opcClient.CloseSubscriptions(context.Background(), subList)
+		//case <-timeout:
+		//	log.Println("TImeout reached")
+		//	opcClient.CloseSubscriptions(context.Background(), subList)
 		case res := <-notifyCh:
 			if res.Error != nil {
 				log.Print(res.Error)
@@ -141,7 +151,18 @@ func (pm *ProcessManager) monitorChanges(notifyCh <-chan *opcua.PublishNotificat
 			case *ua.DataChangeNotification:
 				for _, item := range x.MonitoredItems {
 					data := item.Value.Value.Value()
-					log.Printf("MonitoredItem with client handle,  %v = %v, %v", subMap[res.SubscriptionID], data)
+					log.Printf("[%v]Got item to monitor with sub node name %v = %v", endpoint, subMap[res.SubscriptionID], data)
+					dataMap[subMap[res.SubscriptionID]] = data
+					currCfg := pm.CurrentConfigs[endpoint]
+					functionName := "space_" + currCfg.ServerURL + "_" + currCfg.MachineName + "_" + currCfg.ProcessName
+					var dataTar struct {
+						Body string `msgpack:"body"`
+					}
+					fmt.Println(currCfg, functionName)
+					err := pm.tarantoolLeader.CallWithOutput(functionName+"_import_data", []interface{}{}, []interface{}{&dataTar})
+					if err != nil {
+						logrus.Warnf("error with pavuk, err :%v", err)
+					}
 				}
 			}
 		}

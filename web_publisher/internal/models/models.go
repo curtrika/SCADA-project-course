@@ -1,5 +1,7 @@
 package models
 
+import "reflect"
+
 type Config struct {
 	Endpoint               string   `json:"Endpoint"`
 	Policy                 string   `json:"Policy"`
@@ -26,7 +28,6 @@ type ServerConfig struct {
 type ProcessConfig struct {
 	BrowseNameMainNode string            `json:"browse_name_main_node"`
 	NodesNames         map[string]string `json:"nodes_names"`
-	ProcessName        string            `json:"process_name"`
 	BrowseNameSubNode  map[string]string `json:"browse_name_sub_node"`
 }
 
@@ -37,5 +38,5 @@ type MachineConfig struct {
 
 type MessageToCommunicate struct {
 	MachineConfig
-	MapAny map[string]any
+	MapAny map[string]reflect.Type
 }

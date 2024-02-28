@@ -18,24 +18,23 @@ import (
 type APIService struct {
 	processManager *processManager.ProcessManager
 	tarantoolApi   tarantool_http_client.TarantoolHTTPClient
-	ReflectMap     map[string]any
+	ReflectMap     map[string]reflect.Type
 }
 
-func NewAPIService() *APIService {
+func NewAPIService(pm *processManager.ProcessManager) *APIService {
 	ctx := context.Background()
 	tarantoolAPi := tarantool_http_client.GetTarantoolHTTPClient("tarantool_api.json")(ctx)
-	pm := processManager.NewProcessManager(ctx)
 	return &APIService{
 		processManager: pm,
 		tarantoolApi:   tarantoolAPi,
-		ReflectMap:     make(map[string]any),
+		ReflectMap:     make(map[string]reflect.Type),
 	}
 }
 func errorResponse(err error) gin.H {
 	return gin.H{"error": err}
 }
 
-func (s *APIService) AddServerConfig() func(c *gin.Context) {
+func (s *APIService) AddServerConfig(ctx context.Context) func(c *gin.Context) {
 	return func(c *gin.Context) {
 		c.Writer.Header().Set("Content-Type", "application/json")
 		var serverConfig models.ServerConfig
@@ -46,17 +45,19 @@ func (s *APIService) AddServerConfig() func(c *gin.Context) {
 		serverConfig, _ = s.getProcessName(serverConfig.ServerURL, serverConfig.MachineName)
 		processConfig, _ := s.getProcessConfig(serverConfig.ProcessName)
 		s.ReflectMap = s.makeModel(processConfig.NodesNames)
-
 		message := models.MessageToCommunicate{
 			MachineConfig: models.MachineConfig{
-				serverConfig,
-				processConfig,
+				ServerConfig:  serverConfig,
+				ProcessConfig: processConfig,
 			},
 			MapAny: s.ReflectMap,
 		}
-		s.processManager.StartProcess(ctx, &models.MachineConfig{ServerConfig: serverConfig, ProcessConfig: processConfig}, s.ReflectMap)
+		fmt.Printf("Got MapAny to send: %v\n", s.ReflectMap)
+		fmt.Println(message)
+		s.processManager.StartProcess(ctx, &models.MachineConfig{ServerConfig: serverConfig, ProcessConfig: processConfig})
 		s.processManager.UpdChan <- message
-		//s.processManager.StartProcess(ctx, serverConfig, processConfig, s.ReflectMap)
+		logrus.Info("message sent")
+
 	}
 }
 
@@ -107,12 +108,8 @@ func (s *APIService) getProcessConfig(processName string) (models.ProcessConfig,
 	}
 }
 
-func (s *APIService) makeModel(requestMap map[string]string) map[string]any {
-	apiResponse := map[string]string{
-		"govno_2": "int64",
-		"mocha_2": "string",
-	}
-	apiResponse = requestMap
+func (s *APIService) makeModel(requestMap map[string]string) map[string]reflect.Type {
+	apiResponse := requestMap
 	dynamicType := reflect.StructOf([]reflect.StructField{})
 	fields := make([]reflect.StructField, 0, len(apiResponse))
 
@@ -139,16 +136,19 @@ func (s *APIService) makeModel(requestMap map[string]string) map[string]any {
 			Tag:  reflect.StructTag(fmt.Sprintf(`json:"%s" msgpack:"%s"`, fieldName, fieldName)),
 		}
 		fields = append(fields, field)
-		fmt.Println(fields)
+
 	}
 	dynamicType = reflect.StructOf(fields)
 
-	resultMap := make(map[string]any)
-	for i := 0; i < dynamicType.NumField(); i++ {
-		field := dynamicType.Field(i)
-		resultMap[field.Name] = field.Type
+	instance := reflect.New(dynamicType).Elem()
+	fieldMap := make(map[string]reflect.Type)
+	for i := 0; i < instance.NumField(); i++ {
+		field := instance.Type().Field(i)
+		jsonTag := field.Tag.Get("json")
+		fieldMap[jsonTag] = field.Type
 	}
-	return resultMap
+
+	return fieldMap
 }
 
 //func HandleUpdateServerV2() func(c *gin.Context) {
