@@ -21,15 +21,21 @@ type ServerConfig struct {
 	MachineName    string `json:"machine_name"`
 	ServerLogName  string `json:"log_name_server"`
 	ServerPassword string `json:"password_server"`
-	BasicMode      string `json:"mode_basic"`
 }
 
 type ProcessConfig struct {
-	BrowseNameMainNode string   `json:"browse_name_main_node"`
-	BrowseNameSubNodes []string `json:"browse_name_sub_node"`
+	BrowseNameMainNode string            `json:"browse_name_main_node"`
+	NodesNames         map[string]string `json:"nodes_names"`
+	ProcessName        string            `json:"process_name"`
+	BrowseNameSubNode  map[string]string `json:"browse_name_sub_node"`
 }
 
 type MachineConfig struct {
 	ServerConfig
 	ProcessConfig
+}
+
+type MessageToCommunicate struct {
+	MachineConfig
+	MapAny map[string]any
 }
