@@ -102,7 +102,7 @@ function createFunctionsForSpace(space_name, process_name)
         local nodes_names = process.nodes_names
         local fields = {'dt', 'dt_unix'}
         log.info(data)
-        for _, val in pairs(nodes_names) do
+        for val, _ in pairs(nodes_names) do
             table.insert(fields, val)
         end
         log.info(fields)
