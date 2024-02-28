@@ -65,23 +65,23 @@ func (pm *ProcessManager) ProcessConfiguration(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-pm.UpdChan:
-
+			message := <-pm.UpdChan
 			// Запускаем горутину для каждого endpoint
 			for endpoint := range pm.CurrentConfigs {
-				go pm.processData(ctx, endpoint)
+				go pm.processData(ctx, endpoint, message.MapAny)
 			}
 		}
 	}
 }
 
-func (pm *ProcessManager) processData(ctx context.Context, endpoint string) {
+func (pm *ProcessManager) processData(ctx context.Context, endpoint string, m map[string]any) {
 	// Создаем новый контекст и связываем его с каналом отмены
 	ctx, cancel := context.WithCancel(ctx)
 
 	// Сохраняем cancel функцию для возможности отмены выполнения горутины
 	pm.mu.Lock()
-	cfgUpdater.CancelFuncs[endpoint] = cancel
-	currCfg := cfgUpdater.CurrentConfigs[endpoint]
+	pm.cancelFunc[endpoint] = cancel
+	currCfg := pm.CurrentConfigs[endpoint]
 	pm.mu.Unlock()
 
 	for {
@@ -90,16 +90,16 @@ func (pm *ProcessManager) processData(ctx context.Context, endpoint string) {
 		case <-ctx.Done():
 			return
 		default:
-			mainNodeID, err := opcClient.GetMainNodeID(cfgUpdater.OpcClients[endpoint], *currCfg)
+			mainNodeID, err := opcClient.GetMainNodeID(pm.processes[endpoint].OPCClient, *currCfg)
 			// Получение всех внутренних нод по айдишнику главной
-			nodes, err := opcClient.BrowseAllNodesFromHandler(cfgUpdater.OpcClients[endpoint], mainNodeID)
+			nodes, err := opcClient.BrowseAllNodesFromHandler(pm.processes[endpoint].OPCClient, mainNodeID)
 			if err != nil {
 				// Обработка ошибки получения узлов
 				logrus.Warnf("Error browsing nodes: %v", err)
 				continue
 			}
 			// Подписка на изменения
-			notifyCh, subList, subMap, err := opcClient.SubscribeToNodes(ctx, cfgUpdater.OpcClients[endpoint], *currCfg, nodes)
+			notifyCh, subList, subMap, err := opcClient.SubscribeToNodes(ctx, pm.processes[endpoint].OPCClient, m, nodes)
 			if err != nil {
 				// Обработка ошибки подписки на узлы
 				logrus.Warnf("Error subscribing to nodes: %v", err)
@@ -124,7 +124,7 @@ func (pm *ProcessManager) processData(ctx context.Context, endpoint string) {
 
 */
 
-func (pm *ProcessManager) monitorChanges(notifyCh <-chan *opcua.PublishNotificationData, subMap map[uint32]*ua.NodeID, subList []*opcua.Subscription) {
+func (pm *ProcessManager) monitorChanges(notifyCh <-chan *opcua.PublishNotificationData, subMap map[uint32]string, subList []*opcua.Subscription) {
 	//TODO get tarantool client to save data\
 	timeout := time.After(time.Second * 10)
 	for {
