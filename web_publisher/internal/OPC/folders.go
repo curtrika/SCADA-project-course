@@ -2,9 +2,10 @@ package OPC
 
 import (
 	"context"
+	"fmt"
 	"github.com/AlexandrLevkovets/opcua"
 	"github.com/AlexandrLevkovets/opcua/ua"
-	"log"
+	"github.com/sirupsen/logrus"
 )
 
 func GetAllFoldersFromServer(client *opcua.Client, displayName string) (*ua.ExpandedNodeID, error) {
@@ -26,8 +27,8 @@ func GetAllFoldersFromServer(client *opcua.Client, displayName string) (*ua.Expa
 	// Выполнение запроса на чтение
 	response, err := client.Browse(ctx, request)
 	if err != nil {
-		log.Fatal("Ошибка при выполнении запроса на чтение узлов:", err)
-		return nil, err
+		//log.Fatal("Ошибка при выполнении запроса на чтение узлов:", err)
+		return nil, fmt.Errorf("error browsing requested node, err: %w", err)
 	}
 
 	// Поиск нужной папки
@@ -38,6 +39,6 @@ func GetAllFoldersFromServer(client *opcua.Client, displayName string) (*ua.Expa
 			}
 		}
 	}
-
-	return nil, err
+	logrus.Warnf("can't find requests node")
+	return nil, nil
 }

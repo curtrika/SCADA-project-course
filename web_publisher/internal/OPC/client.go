@@ -2,6 +2,7 @@ package OPC
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/AlexandrLevkovets/opcua"
 	"github.com/AlexandrLevkovets/opcua/ua"
@@ -10,12 +11,12 @@ import (
 func CloseClient(ctx context.Context, client *opcua.Client) error {
 	err := client.Close(ctx)
 	if err != nil {
-		return fmt.Errorf("ошибка при закрытии клиента: %w", err)
+		return fmt.Errorf("can't close client, err: %w", err)
 	}
 	return nil
 }
 
-func getClient(endpoint string) (client *opcua.Client, error error) {
+func SetupOPCUAConnection(endpoint string) (client *opcua.Client, error error) {
 	fullEndpoint := "opc.tcp://" + endpoint
 	ctx := context.Background()
 	allEndpoints, err := opcua.GetEndpoints(ctx, fullEndpoint)
@@ -24,11 +25,9 @@ func getClient(endpoint string) (client *opcua.Client, error error) {
 	}
 	ep := opcua.SelectEndpoint(allEndpoints, "None", ua.MessageSecurityModeFromString("None"))
 	if ep == nil {
-		return nil, err
+		return nil, errors.New("can't find endpoint")
 	}
 	ep.EndpointURL = fullEndpoint
-
-	fmt.Println("*", ep.SecurityPolicyURI, ep.SecurityMode)
 
 	options := []opcua.Option{
 		opcua.SecurityPolicy("None"),
@@ -38,22 +37,12 @@ func getClient(endpoint string) (client *opcua.Client, error error) {
 		opcua.AuthAnonymous(),
 		opcua.SecurityFromEndpoint(ep, ua.UserTokenTypeAnonymous),
 	}
-
 	client, err = opcua.NewClient(ep.EndpointURL, options...)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("can't initialize new OPC client, err: %w", err)
 	}
 	if err := client.Connect(ctx); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("can't setup connection, err: %w", err)
 	}
 	return client, nil
-}
-
-func SetupOPCUAConnection(endpoint string) (*opcua.Client, error) {
-	OPCClient, err := getClient(endpoint)
-	if err != nil {
-		return nil, err
-	}
-
-	return OPCClient, nil
 }
