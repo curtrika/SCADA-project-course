@@ -2,7 +2,6 @@ package OPC
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"github.com/AlexandrLevkovets/opcua"
 	"github.com/AlexandrLevkovets/opcua/ua"
@@ -25,7 +24,7 @@ func SetupOPCUAConnection(endpoint string) (client *opcua.Client, error error) {
 	}
 	ep := opcua.SelectEndpoint(allEndpoints, "None", ua.MessageSecurityModeFromString("None"))
 	if ep == nil {
-		return nil, errors.New("can't find endpoint")
+		return nil, err
 	}
 	ep.EndpointURL = fullEndpoint
 

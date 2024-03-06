@@ -3,6 +3,7 @@ package OPC
 import (
 	"context"
 	"errors"
+	"fmt"
 	"github.com/AlexandrLevkovets/opcua"
 	"github.com/AlexandrLevkovets/opcua/id"
 	"github.com/AlexandrLevkovets/opcua/ua"
@@ -16,7 +17,7 @@ import (
 func cancelSubscribe(ctx context.Context, sub *opcua.Subscription) error {
 	err := sub.Cancel(ctx)
 	if err != nil {
-		return err
+		return fmt.Errorf("can't close subscribe, err: %w", err)
 	}
 	return nil
 }
@@ -25,8 +26,8 @@ func CloseSubscriptions(ctx context.Context, subArr []*opcua.Subscription) {
 	for _, subscription := range subArr {
 		err := cancelSubscribe(ctx, subscription)
 		if err != nil {
-			//TODO handle
-			log.Panic(err)
+			logrus.Warnf("can't cancel subscription %v, err: %v", subscription, err)
+			return
 		}
 	}
 }
@@ -38,15 +39,13 @@ func subscribeOnChangesOfNode(ctx context.Context, c *opcua.Client, nodeID *ua.N
 		Interval: opcua.DefaultSubscriptionInterval,
 	}, notifyCh)
 	if err != nil {
-		//TODO handle
-		log.Fatal(err)
+		return nil, nil, fmt.Errorf("can't subscribe on changes of node %v, err: %w", nodeID, err)
 	}
 	log.Printf("Created subscription with parseNodeID %v", sub.SubscriptionID)
 	var parseNodeIds []*ua.NodeID
 	parseNodeID, err := ua.ParseNodeID(nodeID.String())
 	if err != nil {
-		//TODO handle
-		log.Fatal(err)
+		return nil, nil, fmt.Errorf("can't parse node ID, err: %v", err)
 	}
 	parseNodeIds = append(parseNodeIds, parseNodeID)
 
@@ -64,13 +63,8 @@ func subscribeOnChangesOfNode(ctx context.Context, c *opcua.Client, nodeID *ua.N
 	}
 	res, err := sub.Monitor(ctx, ua.TimestampsToReturnBoth, miCreateRequests...)
 	if err != nil || !errors.Is(res.Results[0].StatusCode, ua.StatusOK) {
-		//TODO handle
-		log.Fatal(err)
+		return nil, nil, fmt.Errorf("unknown statuscode, err: %w", err)
 	}
-	//if err != nil || res.Results[0].StatusCode != ua.StatusOK {
-	//	log.Fatal(err)
-	//}
-
 	return sub, notifyCh, nil
 }
 
