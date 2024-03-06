@@ -140,7 +140,7 @@ func (pm *ProcessManager) processData(ctx context.Context, endpoint string, m ma
 func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua.PublishNotificationData, subMap map[uint32]string) {
 	//timeout := time.After(time.Second * 10)
 	//TODO subList []*opcua.Subscription, think over subscription list to cancel if timeout
-	logrus.Info("Start monitoring")
+	logrus.Infof("Start monitoring server: %v, machine: %v, process: %v", pm.CurrentConfigs[endpoint].ServerURL, pm.CurrentConfigs[endpoint].MachineName, pm.CurrentConfigs[endpoint].ProcessName)
 	dataMap := make(map[string]interface{})
 	for {
 		select {
