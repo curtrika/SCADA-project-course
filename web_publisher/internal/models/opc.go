@@ -16,11 +16,3 @@ type NodeDef struct {
 	Min         string
 	Max         string
 }
-
-type OpcUaClientFullConfig struct {
-	Endpoint string
-	Policy   string //Security policy: None, Basic128Rsa15, Basic256, Basic256Sha256. Default: auto
-	Mode     string // Security mode: None, Sign, SignAndEncrypt. Default: auto
-	CertFile string // Path to cert.pem. Required for security mode/policy != None
-	KeyFile  string // Path to private key.pem. Required for security mode/policy != None
-}
