@@ -96,7 +96,6 @@ func (pm *ProcessManager) processData(ctx context.Context, endpoint string, m ma
 	}
 	pm.mu.Unlock()
 	for {
-		// Проверяем ctx.Done() для возможности отмены выполнения
 		select {
 		case <-ctx.Done():
 			return
@@ -114,14 +113,13 @@ func (pm *ProcessManager) processData(ctx context.Context, endpoint string, m ma
 				continue
 			}
 			// Подписка на изменения
-			notifyCh, subList, subMap, err := opcClient.SubscribeToNodes(ctx, pm.processes[endpoint].OPCClient, m, nodes)
+			notifyCh, _, subMap, err := opcClient.SubscribeToNodes(ctx, pm.processes[endpoint].OPCClient, m, nodes)
 			if err != nil {
 				// Обработка ошибки подписки на узлы
 				logrus.Warnf("Error subscribing to nodes: %v", err)
 				continue
 			}
-			// Мониторинг изменений
-			pm.monitorChanges(endpoint, notifyCh, subMap, subList)
+			pm.monitorChanges(endpoint, notifyCh, subMap)
 		}
 	}
 }
@@ -139,16 +137,13 @@ func (pm *ProcessManager) processData(ctx context.Context, endpoint string, m ma
 
 */
 
-func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua.PublishNotificationData, subMap map[uint32]string, subList []*opcua.Subscription) {
-	//TODO get tarantool client to save data\
+func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua.PublishNotificationData, subMap map[uint32]string) {
 	//timeout := time.After(time.Second * 10)
+	//TODO subList []*opcua.Subscription, think over subscription list to cancel if timeout
 	logrus.Info("Start monitoring")
 	dataMap := make(map[string]interface{})
 	for {
 		select {
-		//case <-timeout:
-		//	log.Println("TImeout reached")
-		//	opcClient.CloseSubscriptions(context.Background(), subList)
 		case res := <-notifyCh:
 			if res.Error != nil {
 				log.Print(res.Error)
@@ -161,11 +156,11 @@ func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua
 					//log.Printf("[%v]Got item to monitor with sub node name %v = %v", endpoint, subMap[res.SubscriptionID], data)
 					dataMap[subMap[res.SubscriptionID]] = data
 					currCfg := pm.CurrentConfigs[endpoint]
-					fmt.Println(dataMap)
 					functionName := "space_" + utils.RemoveColon(currCfg.ServerURL) + "_" + currCfg.MachineName + "_" + currCfg.ProcessName
 					var dataTar struct {
 						Body string `msgpack:"body"`
 					}
+					//TODO handle status codes
 					_, _, err := pm.tarantoolApi.Call("/api/spaces/create_space", struct {
 						ServerURL   string `json:"url_server"`
 						MachineName string `json:"machine_name"`
@@ -175,20 +170,19 @@ func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua
 						MachineName: currCfg.MachineName,
 						ProcessName: currCfg.ProcessName,
 					})
-					//if err != nil {
-					//	fmt.Println("unable to call api", err)
-					//}
-					dynamicStrcut := DynamicStruct(dataMap)
+					if err != nil {
+						logrus.Warnf("unable to make request to tarantool, err: %v", err)
+					}
+					requestStruct := dynamicStruct(dataMap)
 
 					currentTime := time.Now()
 					dateTimeString := currentTime.Format("2006-01-02 15:04:05")
-					//fmt.Println("DateTime String:", dateTimeString)
 					unixTime := currentTime.Unix()
-					extendedStruct := ExtendDynamicStruct(dynamicStrcut, "dt", dateTimeString, "dt")
-					extendedStruct = ExtendDynamicStruct(extendedStruct, "unix", unixTime, "dt_unix")
+					requestExtendedStruct := extendDynamicStruct(requestStruct, "dt", dateTimeString, "dt")
+					requestExtendedStruct = extendDynamicStruct(requestExtendedStruct, "unix", unixTime, "dt_unix")
 					// Выводим теги msgpack для всех полей структуры
-					PrintStructTags(extendedStruct)
-					err = pm.tarantoolLeader.CallWithOutput(functionName+"_import_data", []interface{}{extendedStruct}, []interface{}{&dataTar})
+					printStructTags(requestExtendedStruct)
+					err = pm.tarantoolLeader.CallWithOutput(functionName+"_import_data", []interface{}{requestExtendedStruct}, []interface{}{&dataTar})
 					if err != nil {
 						logrus.Warnf("[%v]error with pavuk, err :%v", functionName+"_import_data", err)
 					}
@@ -198,13 +192,13 @@ func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua
 	}
 }
 
-func DynamicStruct(dataMap map[string]interface{}) interface{} {
+func dynamicStruct(dataMap map[string]interface{}) interface{} {
 	fields := make([]reflect.StructField, 0, len(dataMap))
 	for key, value := range dataMap {
 		var fieldType reflect.Type
 		switch v := value.(type) {
 		case int:
-			fieldType = reflect.TypeOf(int(0))
+			fieldType = reflect.TypeOf(0)
 		case float64:
 			fieldType = reflect.TypeOf(float64(0))
 		case string:
@@ -246,8 +240,8 @@ func DynamicStruct(dataMap map[string]interface{}) interface{} {
 	return dynamicStructValue.Interface()
 }
 
-// ExtendDynamicStruct добавляет новое поле в структуру, созданную с помощью DynamicStruct.
-func ExtendDynamicStruct(dynamicStruct interface{}, newFieldName string, newFieldValue interface{}, msgpackTag string) interface{} {
+// extendDynamicStruct добавляет новое поле в структуру, созданную с помощью DynamicStruct.
+func extendDynamicStruct(dynamicStruct interface{}, newFieldName string, newFieldValue interface{}, msgpackTag string) interface{} {
 	dynamicStructValue := reflect.ValueOf(dynamicStruct)
 	dynamicStructType := dynamicStructValue.Type()
 
@@ -281,8 +275,8 @@ func ExtendDynamicStruct(dynamicStruct interface{}, newFieldName string, newFiel
 	return newStructValue.Interface()
 }
 
-// PrintStructTags выводит имена и теги msgpack для всех полей структуры.
-func PrintStructTags(structValue interface{}) {
+// printStructTags выводит имена и теги msgpack для всех полей структуры.
+func printStructTags(structValue interface{}) {
 	structType := reflect.TypeOf(structValue)
 	for i := 0; i < structType.NumField(); i++ {
 		field := structType.Field(i)
@@ -291,7 +285,8 @@ func PrintStructTags(structValue interface{}) {
 	}
 }
 
-func main() {
+// SeeResult only for test
+func SeeResult() {
 	// Исходная карта с разными типами значений
 	dataMap := map[string]interface{}{
 		"vrLevelA": 50,
@@ -301,11 +296,11 @@ func main() {
 	}
 
 	// Создаем структуру с помощью DynamicStruct
-	dynamicStruct := DynamicStruct(dataMap)
+	dynamicStruct := dynamicStruct(dataMap)
 
 	// Добавляем новое поле в структуру с помощью ExtendDynamicStruct
-	extendedStruct := ExtendDynamicStruct(dynamicStruct, "dt", "2023-04-01", "dt")
+	extendedStruct := extendDynamicStruct(dynamicStruct, "dt", "2023-04-01", "dt")
 
 	// Выводим теги msgpack для всех полей структуры
-	PrintStructTags(extendedStruct)
+	printStructTags(extendedStruct)
 }
