@@ -112,6 +112,7 @@ function createFunctionsForSpace(space_name, process_name)
         end
         log.info(insert_data)
         box.space[space_name]:insert(insert_data)
+        log.info(utils.toRFC3339(os.time()))
     end
     --- @param request {date: string}
     server:route({ path = 'api/'.. "get_data_by_date_from" ..space_name, method = 'GET' }, function(request)
