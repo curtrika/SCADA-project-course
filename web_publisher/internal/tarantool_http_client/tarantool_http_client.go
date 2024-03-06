@@ -22,7 +22,7 @@ func GetTarantoolHTTPClient(fileName string) func(ctx context.Context) Tarantool
 	return func(ctx context.Context) TarantoolHTTPClient {
 		cfg, err := utils.ParseTarantoolConfig(fileName)
 		if err != nil {
-			logrus.Warnf("can't get %v, err: %v", fileName, err)
+			logrus.Panicf("can't parse tarantool config (http), err: %v", err)
 			return nil
 		}
 		var connConfig models.TarantoolCfg
