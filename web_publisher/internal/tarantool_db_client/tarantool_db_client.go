@@ -16,7 +16,7 @@ func GetTarantoolDBClientByKey(fileName string) func(ctx context.Context, isLead
 	return func(ctx context.Context, isLeader bool) TarantoolDBClient {
 		cfg, err := utils.ParseTarantoolConfig(fileName)
 		if err != nil {
-			logrus.Warnf("can't get %v, err: %v", fileName, err)
+			logrus.Panicf("can't parse tarantool config, err: %v", err)
 			return nil
 		}
 		var connConfig models.TarantoolCfg

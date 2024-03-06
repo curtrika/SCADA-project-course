@@ -75,7 +75,7 @@ func SubscribeToNodes(ctx context.Context, client *opcua.Client, NeedSubNodeDisp
 	var subMap = make(map[uint32]string)
 	// KeysToSlice необходим, чтобы получить слайс тех нод, на которые мы подписываемся
 	// из структуры, полученной из тарантула (промапленной)
-	keys, _ := utils.KeysToSlice(NeedSubNodeDisplayNameMap)
+	keys := utils.KeysToSlice(NeedSubNodeDisplayNameMap)
 	for _, value := range nodes {
 		if utils.Contains(keys, value.BrowseName) {
 			subscription, notifyCh, err := subscribeOnChangesOfNode(ctx, client, value.NodeID, false)
