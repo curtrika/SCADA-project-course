@@ -3,18 +3,19 @@ package service
 import (
 	"fmt"
 	"context"
+	"flag"
 	"log"
 	"github.com/gopcua/opcua"
+	"github.com/gopcua/opcua/debug"
 	"github.com/gopcua/opcua/ua"
 	"service/internal/config"
 	"service/internal/models"
-	"service/internal/utils"
-	"time"
+
 )
 
 type Service interface {
 	Echo(number int) string
-	Add_opc(opcConf *models.OpcConfig ) string
+	Change_value(request *models.Request) string
 }
 
 type service struct{}
@@ -27,87 +28,56 @@ func (s *service) Echo(number int) string {
 	return fmt.Sprintf("%d", number)
 }
 
-func (s *service) Add_opc(opcConf *models.OpcConfig) string {
+func (s *service) Change_value(request *models.Request) string {
+	var (
+		endpoint = flag.String("endpoint", "opc.tcp://localhost:49875", "OPC UA Endpoint URL")
+		nodeID   = flag.String("node", "ns=3;s=2C59479BA725", "NodeID to read")
+		value    = flag.String("value", "55", "value")
+	)
+
+	flag.BoolVar(&debug.Enable, "debug", false, "enable debug logging")
+	flag.Parse()
+	log.SetFlags(0)
+
 	ctx := context.Background()
-	opcUaConfiguration := models.OpcUaClientFullConfigc{
-		Endpoint: "",
-		Policy:   "None",
-		Mode:     "None",
-		CertFile: "",
-		KeyFile:  "",
-	}
-	opcUaConfiguration.Endpoint = opcConf.Url
-	client, err := utils.GetClient(opcUaConfiguration)
-	if err != nil {
-		// log.Fatal(err)
-		return "ошибка 42"
-	}
-	defer func(client *opcua.Client, ctx context.Context) {
-		err := client.Close(ctx)
-		if err != nil {
 
-		}
-	}(client, ctx)
-	needNodeDisplayName := "Для симуляции"
-	nodeID, err := utils.GetAllFoldersFromServer(client, needNodeDisplayName)
+	c, err := opcua.NewClient(*endpoint)
 	if err != nil {
-		// log.Fatal(err)
-		return "ошибка 54"
+		log.Fatal(err)
 	}
-	fmt.Println(nodeID.NodeID)
-	var nodes []models.NodeDef
-	nodes, err = utils.BrowseAllNodesFromHandler(client, nodeID.NodeID)
+	if err := c.Connect(ctx); err != nil {
+		log.Fatal(err)
+	}
+	defer c.Close(ctx)
+
+	id, err := ua.ParseNodeID(*nodeID)
 	if err != nil {
-		// log.Fatal(err)
-		return "ошибка 61"
+		log.Fatalf("invalid node id: %v", err)
 	}
-	var needNode *ua.NodeID
-	for _, values := range nodes {
-		if values.BrowseName == "vrTemperatureA" {
-			fmt.Println(values.BrowseName)
-			needNode = values.NodeID
-		}
-	}
-	fmt.Println(needNode)
-	// Создание подписки
-	subscription, notifyCh, err := utils.SubscribeOnChangesOfNode(client, needNode, false, ctx)
+
+	v, err := ua.NewVariant(*value)
 	if err != nil {
-		// log.Fatal(err)
-		return "ошибка 75"
+		log.Fatalf("invalid value: %v", err)
 	}
-	defer func() {
-		// Отмена подписки при завершении работы программы
-		err := utils.CanselSubscribe(subscription, ctx)
-		if err != nil {
-			// log.Fatal(err)
-			// return "ошибка 82"
-		}
-	}()
 
-	// Пример чтения результатов из канала уведомлений в течение некоторого времени
-	timeout := time.After(30 * time.Second)
-	for {
-		select {
-		case <-timeout:
-			log.Println("Timeout reached. Exiting.")
-			return opcConf.Url
-		case res := <-notifyCh:
-			if res.Error != nil {
-				log.Print(res.Error)
-				continue
-			}
-
-			switch x := res.Value.(type) {
-			case *ua.DataChangeNotification:
-				for _, item := range x.MonitoredItems {
-					data := item.Value.Value.Value()
-					log.Printf("MonitoredItem with client handle %v = %v", item.ClientHandle, data)
-				}
-
-			default:
-				log.Printf("what's this publish result? %T", res.Value)
-			}
-		}
+	req := &ua.WriteRequest{
+		NodesToWrite: []*ua.WriteValue{
+			{
+				NodeID:      id,
+				AttributeID: ua.AttributeIDValue,
+				Value: &ua.DataValue{
+					EncodingMask: ua.DataValueValue,
+					Value:        v,
+				},
+			},
+		},
 	}
-	return opcConf.Url
+
+	resp, err := c.Write(ctx, req)
+	if err != nil {
+		log.Fatalf("Write failed: %s", err)
+	}
+	log.Printf("%v", resp.Results[0])
+
+	return "OK"
 }

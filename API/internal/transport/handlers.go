@@ -24,8 +24,8 @@ func (r *router) echo(c *gin.Context) {
 	c.JSON(http.StatusOK, response)
 }
 
-func (r *router) add_opc(c *gin.Context) {
-	var opcConf models.OpcConfig
+func (r *router) change_value(c *gin.Context) {
+	var request models.Request
 
 	jsonData, err := ioutil.ReadAll(c.Request.Body)
 
@@ -33,13 +33,13 @@ func (r *router) add_opc(c *gin.Context) {
 
 	}
 	
-	err = json.Unmarshal(jsonData, &opcConf)
+	err = json.Unmarshal(jsonData, &request)
 
 	if err != nil {
 
 	}
 
-	response := r.service.Add_opc(&opcConf)
+	response := r.service.Change_value(&request)
 
 	c.JSON(http.StatusOK, response)
 }
