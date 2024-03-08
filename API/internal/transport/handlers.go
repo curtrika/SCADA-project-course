@@ -1,11 +1,11 @@
 package transport
 
 import (
-	"net/http"
-	"io/ioutil"
 	"encoding/json"
-	"strconv"
+	"io/ioutil"
+	"net/http"
 	"service/internal/models"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 )
@@ -32,7 +32,7 @@ func (r *router) change_value(c *gin.Context) {
 	if err != nil {
 
 	}
-	
+
 	err = json.Unmarshal(jsonData, &request)
 
 	if err != nil {
