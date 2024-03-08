@@ -115,7 +115,7 @@ function createFunctionsForSpace(space_name, process_name)
         log.info(utils.toRFC3339(os.time()))
     end
     --- @param request {date: string}
-    server:route({ path = 'api/'.. "get_data_by_date_from" ..space_name, method = 'GET' }, function(request)
+    server:route({ path = 'api/'.. "get_data_by_date_from_" ..space_name, method = 'GET' }, function(request)
         local req = request:json()
         local unix = utils.toUnix(req.date)
         local finalTable = box.space[space_name].index.dt_unix_idx:select({ unix }, { iterator = 'GE' })
