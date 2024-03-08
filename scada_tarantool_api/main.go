@@ -13,4 +13,5 @@ func main() {
 		return
 	}
 	fmt.Println(ginCfg)
+	fmt.Println("test github")
 }
