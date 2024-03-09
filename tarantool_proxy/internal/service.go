@@ -3,6 +3,7 @@ package internal
 import (
 	"github.com/gin-gonic/gin"
 	"github.com/sirupsen/logrus"
+	"net/http"
 	"scada_tarantool_api/internal/models"
 )
 
@@ -16,6 +17,10 @@ func (p *TarantoolProxy) NewConfig(c *gin.Context) {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
 	}
 	statusCode, resp, err := p.tarantoolAPI.Call("/api/config/new_config", data)
+	if err != nil {
+		logrus.Warnf("can't make request, err: %v", err)
+		c.JSON(http.StatusServiceUnavailable, err)
+	}
 	switch statusCode {
 	case 402:
 		c.JSON(statusCode, err)
@@ -32,6 +37,10 @@ func (p *TarantoolProxy) ChangeConfig(c *gin.Context) {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
 	}
 	statusCode, resp, err := p.tarantoolAPI.Call("/api/config/change_config", data)
+	if err != nil {
+		logrus.Warnf("can't make request, err: %v", err)
+		c.JSON(http.StatusServiceUnavailable, err)
+	}
 	switch statusCode {
 	case 402:
 		c.JSON(statusCode, string(resp))
@@ -51,6 +60,10 @@ func (p *TarantoolProxy) DeleteConfig(c *gin.Context) {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
 	}
 	statusCode, resp, err := p.tarantoolAPI.Call("/api/config/delete_config", data)
+	if err != nil {
+		logrus.Warnf("can't make request, err: %v", err)
+		c.JSON(http.StatusServiceUnavailable, err)
+	}
 	switch statusCode {
 	case 402:
 		c.JSON(statusCode, string(resp))
@@ -69,6 +82,10 @@ func (p *TarantoolProxy) NewProcess(c *gin.Context) {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
 	}
 	statusCode, resp, err := p.tarantoolAPI.Call("/api/process/new_process", data)
+	if err != nil {
+		logrus.Warnf("can't make request, err: %v", err)
+		c.JSON(http.StatusServiceUnavailable, err)
+	}
 	switch statusCode {
 	case 402:
 		c.JSON(statusCode, string(resp))
@@ -87,6 +104,10 @@ func (p *TarantoolProxy) ChangeProcess(c *gin.Context) {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
 	}
 	statusCode, resp, err := p.tarantoolAPI.Call("/api/process/change_process", data)
+	if err != nil {
+		logrus.Warnf("can't make request, err: %v", err)
+		c.JSON(http.StatusServiceUnavailable, err)
+	}
 	switch statusCode {
 	case 402:
 		c.JSON(statusCode, string(resp))
@@ -103,6 +124,10 @@ func (p *TarantoolProxy) DeleteProcess(c *gin.Context) {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
 	}
 	statusCode, resp, err := p.tarantoolAPI.Call("/api/process/delete_process", data)
+	if err != nil {
+		logrus.Warnf("can't make request, err: %v", err)
+		c.JSON(http.StatusServiceUnavailable, err)
+	}
 	switch statusCode {
 	case 402:
 		c.JSON(statusCode, string(resp))
@@ -121,6 +146,10 @@ func (p *TarantoolProxy) NewRole(c *gin.Context) {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
 	}
 	statusCode, resp, err := p.tarantoolAPI.Call("/api/roles/add_role", data)
+	if err != nil {
+		logrus.Warnf("can't make request, err: %v", err)
+		c.JSON(http.StatusServiceUnavailable, err)
+	}
 	switch statusCode {
 	case 402:
 		c.JSON(statusCode, string(resp))
@@ -137,6 +166,10 @@ func (p *TarantoolProxy) ChangeRole(c *gin.Context) {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
 	}
 	statusCode, resp, err := p.tarantoolAPI.Call("/api/roles/change_role", data)
+	if err != nil {
+		logrus.Warnf("can't make request, err: %v", err)
+		c.JSON(http.StatusServiceUnavailable, err)
+	}
 	switch statusCode {
 	case 402:
 		c.JSON(statusCode, string(resp))
@@ -153,6 +186,10 @@ func (p *TarantoolProxy) DeleteRole(c *gin.Context) {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
 	}
 	statusCode, resp, err := p.tarantoolAPI.Call("/api/roles/delete_role", data)
+	if err != nil {
+		logrus.Warnf("can't make request, err: %v", err)
+		c.JSON(http.StatusServiceUnavailable, err)
+	}
 	switch statusCode {
 	case 402:
 		c.JSON(statusCode, string(resp))
@@ -172,6 +209,10 @@ func (p *TarantoolProxy) NewUser(c *gin.Context) {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
 	}
 	statusCode, resp, err := p.tarantoolAPI.Call("/api/users/add_user", data)
+	if err != nil {
+		logrus.Warnf("can't make request, err: %v", err)
+		c.JSON(http.StatusServiceUnavailable, err)
+	}
 	switch statusCode {
 	case 402:
 		c.JSON(statusCode, string(resp))
@@ -189,6 +230,10 @@ func (p *TarantoolProxy) ChangeUser(c *gin.Context) {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
 	}
 	statusCode, resp, err := p.tarantoolAPI.Call("/api/users/change_user", data)
+	if err != nil {
+		logrus.Warnf("can't make request, err: %v", err)
+		c.JSON(http.StatusServiceUnavailable, err)
+	}
 	switch statusCode {
 	case 402:
 		c.JSON(statusCode, string(resp))
@@ -205,6 +250,10 @@ func (p *TarantoolProxy) DeleteUser(c *gin.Context) {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
 	}
 	statusCode, resp, err := p.tarantoolAPI.Call("/api/users/delete_user", data)
+	if err != nil {
+		logrus.Warnf("can't make request, err: %v", err)
+		c.JSON(http.StatusServiceUnavailable, err)
+	}
 	switch statusCode {
 	case 402:
 		c.JSON(statusCode, string(resp))
@@ -223,6 +272,10 @@ func (p *TarantoolProxy) NewDoc(c *gin.Context) {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
 	}
 	statusCode, resp, err := p.tarantoolAPI.Call("/api/docs/add_doc", data)
+	if err != nil {
+		logrus.Warnf("can't make request, err: %v", err)
+		c.JSON(http.StatusServiceUnavailable, err)
+	}
 	switch statusCode {
 	case 402:
 		c.JSON(statusCode, string(resp))
@@ -240,6 +293,10 @@ func (p *TarantoolProxy) ChangeDoc(c *gin.Context) {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
 	}
 	statusCode, resp, err := p.tarantoolAPI.Call("/api/docs/change_doc", data)
+	if err != nil {
+		logrus.Warnf("can't make request, err: %v", err)
+		c.JSON(http.StatusServiceUnavailable, err)
+	}
 	switch statusCode {
 	case 402:
 		c.JSON(statusCode, string(resp))
@@ -256,6 +313,10 @@ func (p *TarantoolProxy) DeleteDoc(c *gin.Context) {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
 	}
 	statusCode, resp, err := p.tarantoolAPI.Call("/api/docs/delete_doc", data)
+	if err != nil {
+		logrus.Warnf("can't make request, err: %v", err)
+		c.JSON(http.StatusServiceUnavailable, err)
+	}
 	switch statusCode {
 	case 402:
 		c.JSON(statusCode, string(resp))
