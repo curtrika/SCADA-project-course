@@ -11,8 +11,9 @@ func errorResponse(err error) gin.H {
 	return gin.H{"error": err}
 }
 
-// ------------------------- Server config space -------------------------
+// ------------------------- Server config space TESTED -------------------------
 
+// NewConfig TESTED!
 func (p *TarantoolProxy) NewConfig(c *gin.Context) {
 	c.Writer.Header().Set("Content-Type", "application/json")
 	var data models.ServerRequest
@@ -36,6 +37,7 @@ func (p *TarantoolProxy) NewConfig(c *gin.Context) {
 	}
 }
 
+// ChangeConfig TESTED!
 func (p *TarantoolProxy) ChangeConfig(c *gin.Context) {
 	c.Writer.Header().Set("Content-Type", "application/json")
 	var data models.NewServerRequest
@@ -57,9 +59,9 @@ func (p *TarantoolProxy) ChangeConfig(c *gin.Context) {
 	default:
 		c.JSON(http.StatusOK, gin.H{"message": "server config updated successfully"})
 	}
-
 }
 
+// DeleteConfig TESTED!
 func (p *TarantoolProxy) DeleteConfig(c *gin.Context) {
 	c.Writer.Header().Set("Content-Type", "application/json")
 	var data models.DeleteServerRequest
@@ -68,6 +70,7 @@ func (p *TarantoolProxy) DeleteConfig(c *gin.Context) {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
 		c.JSON(http.StatusBadRequest, errorResponse(err))
 	}
+	logrus.Infof("got body: %v", data)
 	statusCode, _, err := p.tarantoolAPI.Call("/api/config/delete_config", data)
 	if err != nil {
 		logrus.Warnf("can't make request, err: %v", err)
@@ -83,8 +86,9 @@ func (p *TarantoolProxy) DeleteConfig(c *gin.Context) {
 	}
 }
 
-// ------------------------- Process space -------------------------
+// ------------------------- Process space TESTED-------------------------
 
+// NewProcess TESTED!
 func (p *TarantoolProxy) NewProcess(c *gin.Context) {
 	c.Writer.Header().Set("Content-Type", "application/json")
 	var data models.ProcessRequest
@@ -106,6 +110,7 @@ func (p *TarantoolProxy) NewProcess(c *gin.Context) {
 	}
 }
 
+// ChangeProcess TESTED!
 func (p *TarantoolProxy) ChangeProcess(c *gin.Context) {
 	c.Writer.Header().Set("Content-Type", "application/json")
 	var data models.NewProcessRequest
@@ -127,6 +132,7 @@ func (p *TarantoolProxy) ChangeProcess(c *gin.Context) {
 	}
 }
 
+// DeleteProcess TESTED!
 func (p *TarantoolProxy) DeleteProcess(c *gin.Context) {
 	c.Writer.Header().Set("Content-Type", "application/json")
 	var data models.DeleteProcessRequest
