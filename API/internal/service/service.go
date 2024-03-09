@@ -14,7 +14,7 @@ import (
 
 type Service interface {
 	Echo(number int) string
-	Change_value(request *models.Request) string
+	ChangeValue(request *models.Request) string
 }
 
 type service struct{}
@@ -27,7 +27,7 @@ func (s *service) Echo(number int) string {
 	return fmt.Sprintf("%d", number)
 }
 
-func (s *service) Change_value(request *models.Request) string {
+func (s *service) ChangeValue(request *models.Request) string {
 	var (
 		endpoint = flag.String("endpoint", request.Endpoint, "OPC UA Endpoint URL")
 		nodeID   = flag.String("node", request.NodeID, "NodeID to read")
@@ -40,14 +40,8 @@ func (s *service) Change_value(request *models.Request) string {
 
 	ctx := context.Background()
 
-	c, err := opcua.NewClient(*endpoint)
-	if err != nil {
-		log.Panicf("OPC UA Client is not created: %v", err)
-	}
-	if err := c.Connect(ctx); err != nil {
-		log.Panicf("Connect error: %v", err)
-	}
-	defer c.Close(ctx)
+	client, err := SetupOPCUAConnection(request.Endpoint)
+	defer client.Close(ctx)
 
 	id, err := ua.ParseNodeID(*nodeID)
 	if err != nil {
@@ -72,7 +66,7 @@ func (s *service) Change_value(request *models.Request) string {
 		},
 	}
 
-	resp, err := c.Write(ctx, req)
+	resp, err := client.Write(ctx, req)
 	if err != nil {
 		log.Fatalf("Write failed: %s", err)
 	}
