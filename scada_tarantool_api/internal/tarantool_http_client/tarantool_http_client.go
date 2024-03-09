@@ -26,7 +26,6 @@ func GetTarantoolHTTPClient(fileName string) func(ctx context.Context) Tarantool
 		}
 		var connConfig models.TarantoolCfg
 		connConfig = *cfg
-
 		if connConfig.IsLeaderOnly == nil {
 			logrus.Panic("field IsLeaderOnly has to be setup")
 			return nil
