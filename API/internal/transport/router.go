@@ -56,7 +56,7 @@ func (r *router) setupRoutes() {
 	r.eng.Use(gin.Logger())
 
 	r.eng.GET("/echo", r.echo)
-	r.eng.POST("/add_opc", r.add_opc)
+	r.eng.POST("/change_value", r.changeValueHandler)
 }
 
 func (r *router) Run(ctx context.Context) error {

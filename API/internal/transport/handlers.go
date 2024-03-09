@@ -1,11 +1,11 @@
 package transport
 
 import (
-	"net/http"
-	"io/ioutil"
 	"encoding/json"
-	"strconv"
+	"io/ioutil"
+	"net/http"
 	"service/internal/models"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 )
@@ -24,22 +24,22 @@ func (r *router) echo(c *gin.Context) {
 	c.JSON(http.StatusOK, response)
 }
 
-func (r *router) add_opc(c *gin.Context) {
-	var opcConf models.OpcConfig
+func (r *router) changeValueHandler(c *gin.Context) {
+	var request models.Request
 
 	jsonData, err := ioutil.ReadAll(c.Request.Body)
 
 	if err != nil {
 
 	}
-	
-	err = json.Unmarshal(jsonData, &opcConf)
+
+	err = json.Unmarshal(jsonData, &request)
 
 	if err != nil {
 
 	}
 
-	response := r.service.Add_opc(&opcConf)
+	response := r.service.ChangeValue(&request)
 
 	c.JSON(http.StatusOK, response)
 }
