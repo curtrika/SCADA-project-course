@@ -4,10 +4,10 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"github.com/gopcua/opcua"
-	"github.com/gopcua/opcua/debug"
-	"github.com/gopcua/opcua/ua"
+	"github.com/AlexandrLevkovets/opcua/ua"
+
 	"log"
+	"service/internal/OPC"
 	"service/internal/config"
 	"service/internal/models"
 )
@@ -29,18 +29,20 @@ func (s *service) Echo(number int) string {
 
 func (s *service) ChangeValue(request *models.Request) string {
 	var (
-		endpoint = flag.String("endpoint", request.Endpoint, "OPC UA Endpoint URL")
-		nodeID   = flag.String("node", request.NodeID, "NodeID to read")
-		value    = flag.String("value", request.NewValue, "value")
+		//endpoint = flag.String("endpoint", request.Endpoint, "OPC UA Endpoint URL")
+		nodeID = flag.String("node", request.NodeID, "NodeID to read")
+		value  = flag.String("value", request.NewValue, "value")
 	)
-
-	flag.BoolVar(&debug.Enable, "debug", false, "enable debug logging")
-	flag.Parse()
-	log.SetFlags(0)
+	//
+	//flag.BoolVar(&debug.Enable, "debug", false, "enable debug logging")
+	//flag.Parse()
+	//log.SetFlags(0)
 
 	ctx := context.Background()
 
-	client, err := SetupOPCUAConnection(request.Endpoint)
+	log.Printf("got request, endpoint: %v, node: %v, val:%v", request.Endpoint, request.NodeID, request.NewValue)
+
+	client, err := OPC.SetupOPCUAConnection(request.Endpoint)
 	defer client.Close(ctx)
 
 	id, err := ua.ParseNodeID(*nodeID)

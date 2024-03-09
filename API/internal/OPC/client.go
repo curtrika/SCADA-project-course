@@ -5,25 +5,16 @@ import (
 	"fmt"
 	"github.com/AlexandrLevkovets/opcua"
 	"github.com/AlexandrLevkovets/opcua/ua"
-	"web_publisher/internal/models"
 )
 
-func CloseClient(ctx context.Context, client *opcua.Client) error {
-	err := client.Close(ctx)
-	if err != nil {
-		return fmt.Errorf("ошибка при закрытии клиента: %w", err)
-	}
-	return nil
-}
-
-func getClient(opts models.OpcUaClientFullConfig) (client *opcua.Client, error error) {
-	fullEndpoint := "opc.tcp://" + opts.Endpoint
+func SetupOPCUAConnection(endpoint string) (client *opcua.Client, error error) {
+	fullEndpoint := "opc.tcp://" + endpoint
 	ctx := context.Background()
 	allEndpoints, err := opcua.GetEndpoints(ctx, fullEndpoint)
 	if err != nil {
 		return nil, err
 	}
-	ep := opcua.SelectEndpoint(allEndpoints, opts.Policy, ua.MessageSecurityModeFromString(opts.Mode))
+	ep := opcua.SelectEndpoint(allEndpoints, "", ua.MessageSecurityModeFromString("None"))
 	if ep == nil {
 		return nil, err
 	}
@@ -38,7 +29,7 @@ func getClient(opts models.OpcUaClientFullConfig) (client *opcua.Client, error e
 		opcua.PrivateKeyFile(""),
 		opcua.AuthAnonymous(),
 		opcua.SecurityFromEndpoint(ep, ua.UserTokenTypeAnonymous),
-	  }
+	}
 
 	client, err = opcua.NewClient(ep.EndpointURL, options...)
 	if err != nil {
@@ -48,20 +39,4 @@ func getClient(opts models.OpcUaClientFullConfig) (client *opcua.Client, error e
 		return nil, err
 	}
 	return client, nil
-}
-
-func SetupOPCUAConnection(cfg models.Config) (*opcua.Client, error) {
-	opcUaConfiguration := models.OpcUaClientFullConfig{
-		Endpoint: cfg.Endpoint,
-		Policy:   cfg.Policy,
-		Mode:     cfg.Mode,
-		CertFile: cfg.CertFile,
-		KeyFile:  cfg.KeyFile,
-	}
-	OPCClient, err := getClient(opcUaConfiguration)
-	if err != nil {
-		return nil, err
-	}
-
-	return OPCClient, nil
 }
