@@ -7,6 +7,10 @@ import (
 	"scada_tarantool_api/internal/models"
 )
 
+func errorResponse(err error) gin.H {
+	return gin.H{"error": err}
+}
+
 // ------------------------- Server config space -------------------------
 
 func (p *TarantoolProxy) NewConfig(c *gin.Context) {
@@ -15,17 +19,20 @@ func (p *TarantoolProxy) NewConfig(c *gin.Context) {
 	err := c.ShouldBindJSON(&data)
 	if err != nil {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	}
-	statusCode, resp, err := p.tarantoolAPI.Call("/api/config/new_config", data)
+	statusCode, _, err := p.tarantoolAPI.Call("/api/config/new_config", data)
 	if err != nil {
 		logrus.Warnf("can't make request, err: %v", err)
-		c.JSON(http.StatusServiceUnavailable, err)
+		c.JSON(http.StatusServiceUnavailable, errorResponse(err))
 	}
 	switch statusCode {
 	case 402:
-		c.JSON(statusCode, err)
+		c.JSON(http.StatusBadRequest, errorResponse(err))
+	case 404:
+		c.JSON(http.StatusNotFound, errorResponse(err))
 	default:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusNoContent, gin.H{"message": "new server config created"})
 	}
 }
 
@@ -35,19 +42,20 @@ func (p *TarantoolProxy) ChangeConfig(c *gin.Context) {
 	err := c.ShouldBindJSON(&data)
 	if err != nil {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	}
-	statusCode, resp, err := p.tarantoolAPI.Call("/api/config/change_config", data)
+	statusCode, _, err := p.tarantoolAPI.Call("/api/config/change_config", data)
 	if err != nil {
 		logrus.Warnf("can't make request, err: %v", err)
-		c.JSON(http.StatusServiceUnavailable, err)
+		c.JSON(http.StatusServiceUnavailable, errorResponse(err))
 	}
 	switch statusCode {
 	case 402:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	case 404:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusNotFound, errorResponse(err))
 	default:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusOK, gin.H{"message": "server config updated successfully"})
 	}
 
 }
@@ -58,17 +66,20 @@ func (p *TarantoolProxy) DeleteConfig(c *gin.Context) {
 	err := c.ShouldBindJSON(&data)
 	if err != nil {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	}
-	statusCode, resp, err := p.tarantoolAPI.Call("/api/config/delete_config", data)
+	statusCode, _, err := p.tarantoolAPI.Call("/api/config/delete_config", data)
 	if err != nil {
 		logrus.Warnf("can't make request, err: %v", err)
-		c.JSON(http.StatusServiceUnavailable, err)
+		c.JSON(http.StatusServiceUnavailable, errorResponse(err))
 	}
 	switch statusCode {
 	case 402:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusBadRequest, errorResponse(err))
+	case 404:
+		c.JSON(http.StatusNotFound, errorResponse(err))
 	default:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusOK, gin.H{"message": "server config deleted successfully"})
 	}
 }
 
@@ -80,19 +91,18 @@ func (p *TarantoolProxy) NewProcess(c *gin.Context) {
 	err := c.ShouldBindJSON(&data)
 	if err != nil {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	}
-	statusCode, resp, err := p.tarantoolAPI.Call("/api/process/new_process", data)
+	statusCode, _, err := p.tarantoolAPI.Call("/api/process/new_process", data)
 	if err != nil {
 		logrus.Warnf("can't make request, err: %v", err)
-		c.JSON(http.StatusServiceUnavailable, err)
+		c.JSON(http.StatusServiceUnavailable, errorResponse(err))
 	}
 	switch statusCode {
 	case 402:
-		c.JSON(statusCode, string(resp))
-	case 404:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	default:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusOK, gin.H{"message": "process added successfully"})
 	}
 }
 
@@ -102,17 +112,18 @@ func (p *TarantoolProxy) ChangeProcess(c *gin.Context) {
 	err := c.ShouldBindJSON(&data)
 	if err != nil {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	}
-	statusCode, resp, err := p.tarantoolAPI.Call("/api/process/change_process", data)
+	statusCode, _, err := p.tarantoolAPI.Call("/api/process/change_process", data)
 	if err != nil {
 		logrus.Warnf("can't make request, err: %v", err)
-		c.JSON(http.StatusServiceUnavailable, err)
+		c.JSON(http.StatusServiceUnavailable, errorResponse(err))
 	}
 	switch statusCode {
 	case 402:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	default:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusOK, gin.H{"message": "process changed successfully"})
 	}
 }
 
@@ -122,17 +133,18 @@ func (p *TarantoolProxy) DeleteProcess(c *gin.Context) {
 	err := c.ShouldBindJSON(&data)
 	if err != nil {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	}
-	statusCode, resp, err := p.tarantoolAPI.Call("/api/process/delete_process", data)
+	statusCode, _, err := p.tarantoolAPI.Call("/api/process/delete_process", data)
 	if err != nil {
 		logrus.Warnf("can't make request, err: %v", err)
-		c.JSON(http.StatusServiceUnavailable, err)
+		c.JSON(http.StatusServiceUnavailable, errorResponse(err))
 	}
 	switch statusCode {
 	case 402:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	default:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusOK, gin.H{"message": "process config deleted successfully"})
 	}
 }
 
@@ -144,17 +156,18 @@ func (p *TarantoolProxy) NewRole(c *gin.Context) {
 	err := c.ShouldBindJSON(&data)
 	if err != nil {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	}
-	statusCode, resp, err := p.tarantoolAPI.Call("/api/roles/add_role", data)
+	statusCode, _, err := p.tarantoolAPI.Call("/api/roles/add_role", data)
 	if err != nil {
 		logrus.Warnf("can't make request, err: %v", err)
-		c.JSON(http.StatusServiceUnavailable, err)
+		c.JSON(http.StatusServiceUnavailable, errorResponse(err))
 	}
 	switch statusCode {
 	case 402:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	default:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusOK, gin.H{"message": "New role added"})
 	}
 }
 
@@ -164,17 +177,18 @@ func (p *TarantoolProxy) ChangeRole(c *gin.Context) {
 	err := c.ShouldBindJSON(&data)
 	if err != nil {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	}
-	statusCode, resp, err := p.tarantoolAPI.Call("/api/roles/change_role", data)
+	statusCode, _, err := p.tarantoolAPI.Call("/api/roles/change_role", data)
 	if err != nil {
 		logrus.Warnf("can't make request, err: %v", err)
-		c.JSON(http.StatusServiceUnavailable, err)
+		c.JSON(http.StatusServiceUnavailable, errorResponse(err))
 	}
 	switch statusCode {
 	case 402:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	default:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusOK, gin.H{"message": "Role changes successfully"})
 	}
 }
 
@@ -184,17 +198,18 @@ func (p *TarantoolProxy) DeleteRole(c *gin.Context) {
 	err := c.ShouldBindJSON(&data)
 	if err != nil {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	}
-	statusCode, resp, err := p.tarantoolAPI.Call("/api/roles/delete_role", data)
+	statusCode, _, err := p.tarantoolAPI.Call("/api/roles/delete_role", data)
 	if err != nil {
 		logrus.Warnf("can't make request, err: %v", err)
-		c.JSON(http.StatusServiceUnavailable, err)
+		c.JSON(http.StatusServiceUnavailable, errorResponse(err))
 	}
 	switch statusCode {
 	case 402:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	default:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusOK, gin.H{"message": "Role deleted successfully"})
 	}
 
 }
@@ -207,17 +222,18 @@ func (p *TarantoolProxy) NewUser(c *gin.Context) {
 	err := c.ShouldBindJSON(&data)
 	if err != nil {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	}
-	statusCode, resp, err := p.tarantoolAPI.Call("/api/users/add_user", data)
+	statusCode, _, err := p.tarantoolAPI.Call("/api/users/add_user", data)
 	if err != nil {
 		logrus.Warnf("can't make request, err: %v", err)
-		c.JSON(http.StatusServiceUnavailable, err)
+		c.JSON(http.StatusServiceUnavailable, errorResponse(err))
 	}
 	switch statusCode {
 	case 402:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	default:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusOK, gin.H{"message": "New user added"})
 	}
 
 }
@@ -228,17 +244,18 @@ func (p *TarantoolProxy) ChangeUser(c *gin.Context) {
 	err := c.ShouldBindJSON(&data)
 	if err != nil {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	}
-	statusCode, resp, err := p.tarantoolAPI.Call("/api/users/change_user", data)
+	statusCode, _, err := p.tarantoolAPI.Call("/api/users/change_user", data)
 	if err != nil {
 		logrus.Warnf("can't make request, err: %v", err)
-		c.JSON(http.StatusServiceUnavailable, err)
+		c.JSON(http.StatusServiceUnavailable, errorResponse(err))
 	}
 	switch statusCode {
 	case 402:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	default:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusOK, gin.H{"message": "User changed successfully"})
 	}
 }
 
@@ -248,17 +265,18 @@ func (p *TarantoolProxy) DeleteUser(c *gin.Context) {
 	err := c.ShouldBindJSON(&data)
 	if err != nil {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	}
-	statusCode, resp, err := p.tarantoolAPI.Call("/api/users/delete_user", data)
+	statusCode, _, err := p.tarantoolAPI.Call("/api/users/delete_user", data)
 	if err != nil {
 		logrus.Warnf("can't make request, err: %v", err)
-		c.JSON(http.StatusServiceUnavailable, err)
+		c.JSON(http.StatusServiceUnavailable, errorResponse(err))
 	}
 	switch statusCode {
 	case 402:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	default:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusOK, gin.H{"message": "User deleted successfully"})
 	}
 }
 
@@ -270,17 +288,18 @@ func (p *TarantoolProxy) NewDoc(c *gin.Context) {
 	err := c.ShouldBindJSON(&data)
 	if err != nil {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	}
-	statusCode, resp, err := p.tarantoolAPI.Call("/api/docs/add_doc", data)
+	statusCode, _, err := p.tarantoolAPI.Call("/api/docs/add_doc", data)
 	if err != nil {
 		logrus.Warnf("can't make request, err: %v", err)
-		c.JSON(http.StatusServiceUnavailable, err)
+		c.JSON(http.StatusServiceUnavailable, errorResponse(err))
 	}
 	switch statusCode {
 	case 402:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	default:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusOK, gin.H{"message": "New documentation added"})
 	}
 
 }
@@ -291,17 +310,18 @@ func (p *TarantoolProxy) ChangeDoc(c *gin.Context) {
 	err := c.ShouldBindJSON(&data)
 	if err != nil {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	}
-	statusCode, resp, err := p.tarantoolAPI.Call("/api/docs/change_doc", data)
+	statusCode, _, err := p.tarantoolAPI.Call("/api/docs/change_doc", data)
 	if err != nil {
 		logrus.Warnf("can't make request, err: %v", err)
-		c.JSON(http.StatusServiceUnavailable, err)
+		c.JSON(http.StatusServiceUnavailable, errorResponse(err))
 	}
 	switch statusCode {
 	case 402:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	default:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusOK, gin.H{"message": "Documentation updated successfully"})
 	}
 }
 
@@ -311,16 +331,17 @@ func (p *TarantoolProxy) DeleteDoc(c *gin.Context) {
 	err := c.ShouldBindJSON(&data)
 	if err != nil {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	}
-	statusCode, resp, err := p.tarantoolAPI.Call("/api/docs/delete_doc", data)
+	statusCode, _, err := p.tarantoolAPI.Call("/api/docs/delete_doc", data)
 	if err != nil {
 		logrus.Warnf("can't make request, err: %v", err)
-		c.JSON(http.StatusServiceUnavailable, err)
+		c.JSON(http.StatusServiceUnavailable, errorResponse(err))
 	}
 	switch statusCode {
 	case 402:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusBadRequest, errorResponse(err))
 	default:
-		c.JSON(statusCode, string(resp))
+		c.JSON(http.StatusOK, gin.H{"message": "Documentation deleted successfully"})
 	}
 }
