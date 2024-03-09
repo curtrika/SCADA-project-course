@@ -13,7 +13,7 @@ type TarantoolProxy struct {
 }
 
 func NewTarantoolProxy(ctx context.Context) *TarantoolProxy {
-	// tarantoolAPI := tarantool_http_client.GetTarantoolHTTPClient("tarantool_api.json")(ctx)
+	tarantoolAPI := tarantool_http_client.GetTarantoolHTTPClient("tarantool_api.json")(ctx)
 	return &TarantoolProxy{
 		tarantoolAPI: tarantoolAPI,
 	}

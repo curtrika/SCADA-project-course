@@ -141,16 +141,20 @@ func (p *TarantoolProxy) DeleteProcess(c *gin.Context) {
 		logrus.Warnf("can't unmarshal body, err: %v", err)
 		c.JSON(http.StatusBadRequest, errorResponse(err))
 	}
-	statusCode, _, err := p.tarantoolAPI.Call("/api/process/delete_process", data)
+	statusCode, resp, err := p.tarantoolAPI.Call("/api/process/delete_process", data)
+
+	// ! Разобраться с обработкой ошибки и передачей ее в ответ
 	if err != nil {
 		logrus.Warnf("can't make request, err: %v", err)
-		c.JSON(http.StatusServiceUnavailable, errorResponse(err))
-	}
-	switch statusCode {
-	case 402:
-		c.JSON(http.StatusBadRequest, errorResponse(err))
-	default:
-		c.JSON(http.StatusOK, gin.H{"message": "process config deleted successfully"})
+		logrus.Infof("err: %v, resp: %v", err, string(resp))
+		c.JSON(http.StatusOK, gin.H{"error": err.Error()})
+	} else {
+		switch statusCode {
+		case 402:
+			c.JSON(http.StatusBadRequest, errorResponse(err))
+		default:
+			c.JSON(http.StatusOK, gin.H{"message": "process config deleted successfully"})
+		}
 	}
 }
 
