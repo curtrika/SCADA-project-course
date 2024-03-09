@@ -34,17 +34,17 @@ func (p *TarantoolProxy) Run(ginCfg *models.GinConfig) {
 	processGroup.POST("/delete_process", p.DeleteProcess)
 
 	rolesGroup := router.Group("/roles")
-	rolesGroup.POST("/add_role", p.NewRole)
+	rolesGroup.POST("/new_role", p.NewRole)
 	rolesGroup.POST("/change_role", p.ChangeRole)
 	rolesGroup.POST("/delete_role", p.DeleteRole)
 
 	userGroup := router.Group("/users")
-	userGroup.POST("/add_user", p.NewUser)
+	userGroup.POST("/new_user", p.NewUser)
 	userGroup.POST("/change_user", p.ChangeUser)
 	userGroup.POST("/delete_user", p.DeleteUser)
 
 	docsGroup := router.Group("/docs")
-	docsGroup.POST("/add_doc", p.NewDoc)
+	docsGroup.POST("/new_doc", p.NewDoc)
 	docsGroup.POST("/change_doc", p.ChangeDoc)
 	docsGroup.POST("/delete_doc", p.DeleteDoc)
 
