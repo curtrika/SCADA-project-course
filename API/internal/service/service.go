@@ -2,10 +2,8 @@ package service
 
 import (
 	"context"
-	"flag"
 	"fmt"
 	"github.com/AlexandrLevkovets/opcua/ua"
-
 	"log"
 	"service/internal/OPC"
 	"service/internal/config"
@@ -28,16 +26,6 @@ func (s *service) Echo(number int) string {
 }
 
 func (s *service) ChangeValue(request *models.Request) string {
-	var (
-		//endpoint = flag.String("endpoint", request.Endpoint, "OPC UA Endpoint URL")
-		nodeID = flag.String("node", request.NodeID, "NodeID to read")
-		value  = flag.String("value", request.NewValue, "value")
-	)
-	//
-	//flag.BoolVar(&debug.Enable, "debug", false, "enable debug logging")
-	//flag.Parse()
-	//log.SetFlags(0)
-
 	ctx := context.Background()
 
 	log.Printf("got request, endpoint: %v, node: %v, val:%v", request.Endpoint, request.NodeID, request.NewValue)
@@ -45,16 +33,17 @@ func (s *service) ChangeValue(request *models.Request) string {
 	client, err := OPC.SetupOPCUAConnection(request.Endpoint)
 	defer client.Close(ctx)
 
-	id, err := ua.ParseNodeID(*nodeID)
+	id, err := ua.ParseNodeID(request.NodeID)
 	if err != nil {
 		log.Panicf("Invalid node id: %v", err)
 	}
 
-	v, err := ua.NewVariant(*value)
+	v, err := ua.NewVariant(request.NewValue)
 	if err != nil {
 		log.Panicf("Invalid value: %v", err)
 	}
 
+	log.Printf("got client: %v, node: %v, val: %v", client, id, v)
 	req := &ua.WriteRequest{
 		NodesToWrite: []*ua.WriteValue{
 			{

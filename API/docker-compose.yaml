@@ -7,4 +7,4 @@ services:
       dockerfile: ./docker/Dockerfile  # Укажите путь к вашему Dockerfile
 
     ports:
-      - 80:80
+      - "80:80"

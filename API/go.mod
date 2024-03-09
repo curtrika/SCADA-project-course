@@ -5,7 +5,6 @@ go 1.20
 require (
 	github.com/AlexandrLevkovets/opcua v1.0.6
 	github.com/gin-gonic/gin v1.9.1
-	github.com/gopcua/opcua v0.5.3
 )
 
 require (

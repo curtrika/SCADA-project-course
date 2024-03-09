@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/AlexandrLevkovets/opcua"
 	"github.com/AlexandrLevkovets/opcua/ua"
+	"log"
 )
 
 func SetupOPCUAConnection(endpoint string) (client *opcua.Client, error error) {
@@ -12,6 +13,7 @@ func SetupOPCUAConnection(endpoint string) (client *opcua.Client, error error) {
 	ctx := context.Background()
 	allEndpoints, err := opcua.GetEndpoints(ctx, fullEndpoint)
 	if err != nil {
+		log.Printf("can't get endpoints, er:%v", err)
 		return nil, err
 	}
 	ep := opcua.SelectEndpoint(allEndpoints, "", ua.MessageSecurityModeFromString("None"))
@@ -33,6 +35,7 @@ func SetupOPCUAConnection(endpoint string) (client *opcua.Client, error error) {
 
 	client, err = opcua.NewClient(ep.EndpointURL, options...)
 	if err != nil {
+		log.Println("can't create client", err)
 		return nil, err
 	}
 	if err := client.Connect(ctx); err != nil {
