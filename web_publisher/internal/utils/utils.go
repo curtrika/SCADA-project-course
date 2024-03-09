@@ -35,13 +35,11 @@ func ParseConfig(configFileName string) (*models.Config, error) {
 		log.Panic(err)
 	}
 
-	// Читаем файл
 	data, err := os.ReadFile(relativePath)
 	if err != nil {
 		return nil, err
 	}
 
-	// Разбираем JSON
 	var config models.Config
 	err = json.Unmarshal(data, &config)
 	if err != nil {
@@ -57,13 +55,11 @@ func ParseGinConfig(configFileName string) (*models.GinConfig, error) {
 		return nil, fmt.Errorf("can't find file, err: %w", err)
 	}
 
-	// Читаем файл
 	data, err := os.ReadFile(relativePath)
 	if err != nil {
 		return nil, fmt.Errorf("can't read file, err: %w", err)
 	}
 
-	// Разбираем JSON
 	var config models.GinConfig
 	err = json.Unmarshal(data, &config)
 	if err != nil {
