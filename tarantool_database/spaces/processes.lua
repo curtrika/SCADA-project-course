@@ -145,7 +145,7 @@ function Processes.AddProcess(request)
     return utils.responseRaw(nil)
 end
 
---- @param request {process_name: string, browse_name_main_node: string, browse_name_sub_node: string, nodes_names: string, value_up_warning: string, value_down_warning: string, value_up_accident: string, value_down_accident: string}
+--- @param request {process_name: string, browse_name_main_node: string, browse_name_sub_node: string, nodes_names: table, value_up_warning: table, value_down_warning: table, value_up_accident: table, value_down_accident: table}
 function Processes.ChangeProcess(request)
     local req = request:json()
     local process_name = req.process_name
