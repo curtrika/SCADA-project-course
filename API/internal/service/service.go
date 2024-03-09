@@ -1,16 +1,15 @@
 package service
 
 import (
-	"fmt"
 	"context"
 	"flag"
-	"log"
+	"fmt"
 	"github.com/gopcua/opcua"
 	"github.com/gopcua/opcua/debug"
 	"github.com/gopcua/opcua/ua"
+	"log"
 	"service/internal/config"
 	"service/internal/models"
-
 )
 
 type Service interface {
@@ -31,7 +30,7 @@ func (s *service) Echo(number int) string {
 func (s *service) Change_value(request *models.Request) string {
 	var (
 		endpoint = flag.String("endpoint", "opc.tcp://localhost:49875", "OPC UA Endpoint URL")
-		nodeID   = flag.String("node", "ns=3;s=2C59479BA725", "NodeID to read")
+		nodeID   = flag.String("node", "ns=3;s=2C59479BA7143", "NodeID to read")
 		value    = flag.String("value", "55", "value")
 	)
 
