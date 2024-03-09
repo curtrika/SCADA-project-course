@@ -214,7 +214,7 @@ function Processes.DeleteProcess(request)
     if process_name == nil then
         return utils.responseError("process_name is required", 402)
     end
-    if box.space.server_space.index.process_name_idx:get { process_name } ~= nil then
+    if #box.space.server_space.index.process_name_idx:select { process_name } ~= 0 then
         return utils.responseError("process_name is in use, first delete all configs with this process_name", 402)
     end
     box.begin()
