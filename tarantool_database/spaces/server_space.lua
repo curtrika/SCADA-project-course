@@ -56,7 +56,7 @@ function ServerSpace.DeleteConfig(request)
         return utils.responseError("config not found", 404)
     else
         box.begin()
-        box.space.server_space:delete(config_for_delete)
+        box.space.server_space:delete(config_for_delete.url_server, machine_name)
         box.commit()
         return utils.responseRaw(nil)
     end
