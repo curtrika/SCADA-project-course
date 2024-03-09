@@ -1,9 +1,9 @@
 package models
 
 type Request struct {
-	Endpoint string 
-	NodeID string 
-	NewValue string
+	Endpoint string `json: "endpoint"`
+	NodeID string `json: "node_id"`
+	NewValue string `json: "new_value"`
 }
 
 // type OpcConfig struct {

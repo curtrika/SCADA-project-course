@@ -30,9 +30,9 @@ func (s *service) Echo(number int) string {
 
 func (s *service) Change_value(request *models.Request) string {
 	var (
-		endpoint = flag.String("endpoint", "opc.tcp://localhost:49875", "OPC UA Endpoint URL")
-		nodeID   = flag.String("node", "ns=3;s=2C59479BA725", "NodeID to read")
-		value    = flag.String("value", "55", "value")
+		endpoint = flag.String("endpoint", request.Endpoint, "OPC UA Endpoint URL")
+		nodeID   = flag.String("node", request.NodeID, "NodeID to read")
+		value    = flag.String("value", request.NewValue, "value")
 	)
 
 	flag.BoolVar(&debug.Enable, "debug", false, "enable debug logging")
@@ -43,21 +43,21 @@ func (s *service) Change_value(request *models.Request) string {
 
 	c, err := opcua.NewClient(*endpoint)
 	if err != nil {
-		log.Fatal(err)
+		log.Panicf("OPC UA Client is not created: %v", err)
 	}
 	if err := c.Connect(ctx); err != nil {
-		log.Fatal(err)
+		log.Panicf("Connect error: %v", err)
 	}
 	defer c.Close(ctx)
 
 	id, err := ua.ParseNodeID(*nodeID)
 	if err != nil {
-		log.Fatalf("invalid node id: %v", err)
+		log.Panicf("Invalid node id: %v", err)
 	}
 
 	v, err := ua.NewVariant(*value)
 	if err != nil {
-		log.Fatalf("invalid value: %v", err)
+		log.Panicf("Invalid value: %v", err)
 	}
 
 	req := &ua.WriteRequest{
