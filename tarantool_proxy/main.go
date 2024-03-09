@@ -10,7 +10,8 @@ import (
 func main() {
 	ginCfg, err := utils.ParseGinConfig("gin_config.json")
 	if err != nil {
-		logrus.Panicf("can't parse config, exiting..")
+		logrus.Warn("can't parse config, exiting..")
+		return
 	}
 	tarantoolProxy := internal.NewTarantoolProxy(context.Background())
 	tarantoolProxy.Run(ginCfg)

@@ -66,3 +66,11 @@ func findFile(filename string) (string, error) {
 	}
 	return result, nil
 }
+
+//func findFile(filename string) (string, error) {
+//	result := filepath.Join("config", filename)
+//	if _, err := os.Stat(result); err != nil {
+//		return "", fmt.Errorf("%s not found in config directory", filename)
+//	}
+//	return result, nil
+//}
