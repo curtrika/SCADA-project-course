@@ -1,16 +1,15 @@
 package service
 
 import (
-	"fmt"
 	"context"
 	"flag"
-	"log"
+	"fmt"
 	"github.com/gopcua/opcua"
 	"github.com/gopcua/opcua/debug"
 	"github.com/gopcua/opcua/ua"
+	"log"
 	"service/internal/config"
 	"service/internal/models"
-
 )
 
 type Service interface {
