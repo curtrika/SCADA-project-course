@@ -23,6 +23,7 @@ type ServerConfig struct {
 	MachineName    string `json:"machine_name"`
 	ServerLogName  string `json:"log_name_server"`
 	ServerPassword string `json:"password_server"`
+	BasicMode      bool   `json:"mode_basic"`
 }
 
 type ProcessConfig struct {

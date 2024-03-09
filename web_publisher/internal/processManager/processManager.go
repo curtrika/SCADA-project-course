@@ -21,9 +21,9 @@ import (
 type ProcessManager struct {
 	tarantoolLeader tarantool_db_client.TarantoolDBClient
 	tarantoolApi    tarantool_http_client.TarantoolHTTPClient
-	mu              sync.Mutex
+	Mu              sync.Mutex
 	CurrentConfigs  map[string]*models.MachineConfig
-	processes       map[string]*Process
+	Processes       map[string]*Process
 	cancelFunc      map[string]context.CancelFunc
 	UpdChan         chan models.MessageToCommunicate
 }
@@ -40,17 +40,17 @@ func NewProcessManager(ctx context.Context) *ProcessManager {
 	return &ProcessManager{
 		tarantoolLeader: tarantoolLeader,
 		tarantoolApi:    tarantoolApi,
-		mu:              sync.Mutex{},
+		Mu:              sync.Mutex{},
 		CurrentConfigs:  make(map[string]*models.MachineConfig),
-		processes:       make(map[string]*Process),
+		Processes:       make(map[string]*Process),
 		cancelFunc:      make(map[string]context.CancelFunc),
 		UpdChan:         make(chan models.MessageToCommunicate, 1),
 	}
 }
 
 func (pm *ProcessManager) StartProcess(ctx context.Context, machineConfig *models.MachineConfig) {
-	pm.mu.Lock()
-	defer pm.mu.Unlock()
+	pm.Mu.Lock()
+	defer pm.Mu.Unlock()
 	endpoint := machineConfig.ServerURL
 	mapEndpoint := machineConfig.ServerURL + machineConfig.MachineName
 	machineCfg := machineConfig
@@ -63,7 +63,7 @@ func (pm *ProcessManager) StartProcess(ctx context.Context, machineConfig *model
 		OPCClient:  OPCClient,
 		cancelFunc: cancel,
 	}
-	pm.processes[mapEndpoint] = process
+	pm.Processes[mapEndpoint] = process
 	pm.CurrentConfigs[mapEndpoint] = machineCfg
 }
 
@@ -88,32 +88,32 @@ func (pm *ProcessManager) processData(ctx context.Context, endpoint string, m ma
 	ctx, cancel := context.WithCancel(ctx)
 
 	// Сохраняем cancel функцию для возможности отмены выполнения горутины
-	pm.mu.Lock()
+	pm.Mu.Lock()
 	pm.cancelFunc[endpoint] = cancel
 	currCfg, ok := pm.CurrentConfigs[endpoint]
 	if !ok {
 		logrus.Warnf("can't get data")
 	}
-	pm.mu.Unlock()
+	pm.Mu.Unlock()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		default:
-			mainNodeID, err := opcClient.GetMainNodeID(pm.processes[endpoint].OPCClient, *currCfg)
+			mainNodeID, err := opcClient.GetMainNodeID(pm.Processes[endpoint].OPCClient, *currCfg)
 			if err != nil {
 				logrus.Warnf("can't get main node ID, err: %v", err)
 				continue
 			}
 			// Получение всех внутренних нод по айдишнику главной
-			nodes, err := opcClient.BrowseAllNodesFromHandler(pm.processes[endpoint].OPCClient, mainNodeID)
+			nodes, err := opcClient.BrowseAllNodesFromHandler(pm.Processes[endpoint].OPCClient, mainNodeID)
 			if err != nil {
 				// Обработка ошибки получения узлов
 				logrus.Warnf("Error browsing nodes: %v", err)
 				continue
 			}
 			// Подписка на изменения
-			notifyCh, _, subMap, err := opcClient.SubscribeToNodes(ctx, pm.processes[endpoint].OPCClient, m, nodes)
+			notifyCh, _, subMap, err := opcClient.SubscribeToNodes(ctx, pm.Processes[endpoint].OPCClient, m, nodes)
 			if err != nil {
 				// Обработка ошибки подписки на узлы
 				logrus.Warnf("Error subscribing to nodes: %v", err)
@@ -286,7 +286,7 @@ func printStructTags(structValue interface{}) {
 }
 
 // SeeResult only for test
-func SeeResult() {
+func _() {
 	// Исходная карта с разными типами значений
 	dataMap := map[string]interface{}{
 		"vrLevelA": 50,

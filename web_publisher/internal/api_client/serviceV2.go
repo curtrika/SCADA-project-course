@@ -10,6 +10,7 @@ import (
 	"golang.org/x/text/language"
 	"net/http"
 	"reflect"
+	opcClient "web_publisher/internal/OPC"
 	"web_publisher/internal/models"
 	"web_publisher/internal/processManager"
 	"web_publisher/internal/tarantool_http_client"
@@ -36,12 +37,12 @@ func errorResponse(err error) gin.H {
 
 func (s *APIService) AddServerConfig(ctx context.Context) func(c *gin.Context) {
 	return func(c *gin.Context) {
-		c.Writer.Header().Set("Content-Type", "application/json")
 		var serverConfig models.ServerConfig
 		if err := c.ShouldBindJSON(&serverConfig); err != nil {
 			c.JSON(http.StatusBadRequest, errorResponse(err))
 			return
 		}
+		// ! Вынести в отдельную функцию для удобства Updat'а
 		serverConfig, _ = s.getProcessName(serverConfig.ServerURL, serverConfig.MachineName)
 		processConfig, _ := s.getProcessConfig(serverConfig.ProcessName)
 		s.ReflectMap = s.makeModel(processConfig.NodesNames)
@@ -57,9 +58,129 @@ func (s *APIService) AddServerConfig(ctx context.Context) func(c *gin.Context) {
 		s.processManager.StartProcess(ctx, &models.MachineConfig{ServerConfig: serverConfig, ProcessConfig: processConfig})
 		s.processManager.UpdChan <- message
 		logrus.Info("message sent")
-
+		c.JSON(http.StatusOK, gin.H{"message": "server config added"})
 	}
 }
+
+func (s *APIService) UpdateServerConfig(ctx context.Context) func(c *gin.Context) {
+	return func(c *gin.Context) {
+		// ? Логика работы:
+		// * 1.	удалить старый клиент + закрыть коннект
+		// * 2.	сходить в тарантул за процессом
+		// * 3.	создать клиента
+		// * 4.	запустить StartProcess
+
+		newServerConfig := struct {
+			models.ServerConfig
+			ServerURLOld   string `json:"url_server_old"`
+			MachineNameOld string `json:"machine_name_old"`
+		}{}
+		if err := c.ShouldBindJSON(&newServerConfig); err != nil {
+			c.JSON(http.StatusBadRequest, errorResponse(err))
+			return
+		}
+		// * 1. Start
+		deleteEndpoint := newServerConfig.ServerURLOld + newServerConfig.MachineNameOld
+		err := opcClient.CloseClient(ctx, s.processManager.Processes[deleteEndpoint].OPCClient)
+		if err != nil {
+			logrus.Warnf("can't close client, err: %v", err)
+			c.JSON(http.StatusBadRequest, errorResponse(err))
+		}
+		s.processManager.Mu.Lock()
+		delete(s.processManager.Processes, deleteEndpoint)
+		delete(s.processManager.CurrentConfigs, deleteEndpoint)
+		s.processManager.Mu.Unlock()
+		// * 1. End
+
+		// ? ----------------------
+
+		// * 2.Start
+		serverConfig, _ := s.getProcessName(newServerConfig.ServerURL, newServerConfig.MachineName)
+		processConfig, _ := s.getProcessConfig(serverConfig.ProcessName)
+		s.ReflectMap = s.makeModel(processConfig.NodesNames)
+		message := models.MessageToCommunicate{
+			MachineConfig: models.MachineConfig{
+				ServerConfig:  serverConfig,
+				ProcessConfig: processConfig,
+			},
+			MapAny: s.ReflectMap,
+		}
+		// * 2. End
+
+		// ? ----------------------
+		fmt.Printf("Got MapAny to send: %v\n", s.ReflectMap)
+		fmt.Println(message)
+		// * 3. 4. Start
+		s.processManager.StartProcess(ctx, &models.MachineConfig{ServerConfig: serverConfig, ProcessConfig: processConfig})
+		s.processManager.UpdChan <- message
+		logrus.Info("message sent")
+
+		c.JSON(http.StatusOK, gin.H{"message": "Config updated successfully"})
+	}
+}
+
+func (s *APIService) DeleteServerConfig(_ context.Context) func(c *gin.Context) {
+	return func(c *gin.Context) {
+		// * Прилетает "url_server", "machine_name"
+		// ? Логика работы:
+		// * 1.	Собираем endpoint to delete
+		// ! 2.	Если удаляем тачку, то удаляем и процесс ?
+		// ! 3.	Если да, закрываем коннект и удаляем все конфиги + процесс
+		// ! 4. Если нет, то где-то лопнул один гошник
+		delCfg := struct {
+			ServerURL   string `json:"url_server"`
+			MachineName string `json:"machine_name"`
+		}{}
+		if err := c.ShouldBindJSON(delCfg); err != nil {
+			c.JSON(http.StatusBadRequest, errorResponse(err))
+			return
+		}
+		deleteEndpoint := delCfg.ServerURL + delCfg.MachineName
+
+		if proc, exists := s.processManager.Processes[deleteEndpoint]; exists {
+			err := opcClient.CloseClient(context.Background(), proc.OPCClient)
+			if err != nil {
+				logrus.Warnf("Error closing client for host %s: %v", deleteEndpoint, err)
+			}
+		}
+		s.processManager.Mu.Lock()
+		delete(s.processManager.Processes, deleteEndpoint)
+		delete(s.processManager.CurrentConfigs, deleteEndpoint)
+		s.processManager.Mu.Unlock()
+		c.JSON(http.StatusNoContent, gin.H{"message": "server cfg deleted"})
+	}
+}
+
+//
+//func HandlerGetServer(cfgUpdater *configUpdate.ConfigUpdaterV2) func(c *gin.Context) {
+//	return func(c *gin.Context) {
+//		c.Writer.Header().Set("Content-Type", "application/json")
+//
+//		var data struct {
+//			Endpoint string `json:"Endpoint"`
+//		}
+//		if err := c.ShouldBindJSON(&data); err != nil {
+//			c.JSON(http.StatusBadRequest, errorResponse(err))
+//		}
+//		cfgForEndpoint, err := cfgUpdater.GetServer(data.Endpoint)
+//		if err != nil {
+//			// return nothing
+//			c.JSON(http.StatusInternalServerError, errorResponse(err))
+//			return
+//		}
+//		c.JSON(http.StatusOK, cfgForEndpoint)
+//	}
+//}
+//
+//func HandlerGetAllServer(cfgUpdater *configUpdate.ConfigUpdaterV2) func(c *gin.Context) {
+//	return func(c *gin.Context) {
+//		c.Writer.Header().Set("Content-Type", "application/json")
+//
+//		cfgs := cfgUpdater.GetAllServer()
+//
+//		c.JSON(http.StatusOK, cfgs)
+//	}
+//}
 
 func (s *APIService) getProcessName(serverURL, machineName string) (models.ServerConfig, error) {
 	// in tarantool: url + machine name
@@ -70,7 +191,10 @@ func (s *APIService) getProcessName(serverURL, machineName string) (models.Serve
 		ServerURL:   serverURL,
 		MachineName: machineName,
 	}
-	statusCode, response, _ := s.tarantoolApi.Call("/api/config/get_config", request)
+	statusCode, response, err := s.tarantoolApi.Call("/api/config/get_config", request)
+	if err != nil {
+		return models.ServerConfig{}, err
+	}
 	switch statusCode {
 	case 402:
 		logrus.Warnf("empty url_server or machine name")
@@ -92,7 +216,10 @@ func (s *APIService) getProcessConfig(processName string) (models.ProcessConfig,
 	}{
 		ProcessName: processName,
 	}
-	statusCode, response, _ := s.tarantoolApi.Call("/api/process/get_process", request)
+	statusCode, response, err := s.tarantoolApi.Call("/api/process/get_process", request)
+	if err != nil {
+		return models.ProcessConfig{}, err
+	}
 	switch statusCode {
 	case 402:
 		logrus.Warnf("empty process")
@@ -150,85 +277,3 @@ func (s *APIService) makeModel(requestMap map[string]string) map[string]reflect.
 
 	return fieldMap
 }
-
-//func HandleUpdateServerV2() func(c *gin.Context) {
-//	return func(c *gin.Context) {
-//		c.Writer.Header().Set("Content-Type", "application/json")
-//
-//		var NewConfig models.Config
-//
-//		if err := c.ShouldBindJSON(&NewConfig); err != nil {
-//			c.JSON(http.StatusBadRequest, errorResponse(err))
-//			return
-//		}
-//		fmt.Println(NewConfig)
-//		err := cfgUpdater.UpdateServer(&NewConfig)
-//		if err != nil {
-//			c.JSON(http.StatusInternalServerError, errorResponse(err))
-//		}
-//		c.JSON(http.StatusOK, gin.H{"message": "Config updated successfully"})
-//	}
-//}
-//
-//func HandlerAddServerV2(cfgUpdater *configUpdate.ConfigUpdaterV2) func(c *gin.Context) {
-//	return func(c *gin.Context) {
-//		c.Writer.Header().Set("Content-Type", "application/json")
-//
-//		var configToAdd models.Config
-//
-//		if err := c.ShouldBindJSON(&configToAdd); err != nil {
-//			c.JSON(http.StatusBadRequest, errorResponse(err))
-//			return
-//		}
-//		fmt.Println(configToAdd)
-//		cfgUpdater.AddServer(&configToAdd)
-//		c.JSON(http.StatusOK, gin.H{"message": "New config added successfully"})
-//	}
-//}
-//
-//func HandlerDeleteServer(cfgUpdater *configUpdate.ConfigUpdaterV2) func(c *gin.Context) {
-//	return func(c *gin.Context) {
-//		c.Writer.Header().Set("Content-Type", "application/json")
-//
-//		var data struct {
-//			Endpoint string `json:"Endpoint"`
-//		}
-//		if err := c.ShouldBindJSON(&data); err != nil {
-//			c.JSON(http.StatusBadRequest, errorResponse(err))
-//			return
-//		}
-//		fmt.Println(data.Endpoint)
-//		cfgUpdater.DeleteServer(data.Endpoint)
-//		c.JSON(http.StatusOK, gin.H{"message": "Config deleted successfully"})
-//	}
-//}
-//
-//func HandlerGetServer(cfgUpdater *configUpdate.ConfigUpdaterV2) func(c *gin.Context) {
-//	return func(c *gin.Context) {
-//		c.Writer.Header().Set("Content-Type", "application/json")
-//
-//		var data struct {
-//			Endpoint string `json:"Endpoint"`
-//		}
-//		if err := c.ShouldBindJSON(&data); err != nil {
-//			c.JSON(http.StatusBadRequest, errorResponse(err))
-//		}
-//		cfgForEndpoint, err := cfgUpdater.GetServer(data.Endpoint)
-//		if err != nil {
-//			// return nothing
-//			c.JSON(http.StatusInternalServerError, errorResponse(err))
-//			return
-//		}
-//		c.JSON(http.StatusOK, cfgForEndpoint)
-//	}
-//}
-//
-//func HandlerGetAllServer(cfgUpdater *configUpdate.ConfigUpdaterV2) func(c *gin.Context) {
-//	return func(c *gin.Context) {
-//		c.Writer.Header().Set("Content-Type", "application/json")
-//
-//		cfgs := cfgUpdater.GetAllServer()
-//
-//		c.JSON(http.StatusOK, cfgs)
-//	}
-//}
