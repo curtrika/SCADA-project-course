@@ -8,7 +8,7 @@ type ServerRequest struct {
 	LogNameServer  string `json:"log_name_server"`
 	PasswordServer string `json:"password_server"`
 	ProcessName    string `json:"process_name"`
-	BasicMode      string `json:"mode_basic"`
+	BasicMode      bool   `json:"mode_basic"`
 }
 
 type NewServerRequest struct {
@@ -27,7 +27,7 @@ type DeleteServerRequest struct {
 type ProcessRequest struct {
 	ProcessName        string            `json:"process_name"`
 	BrowseNameMainNode string            `json:"browse_name_main_node"`
-	BrowseNameSubNode  []string          `json:"browse_name_sub_node"`
+	BrowseNameSubNode  map[string]string `json:"browse_name_sub_node"`
 	NodesNames         map[string]string `json:"nodes_names"`
 	ValueUpWarning     map[string]int    `json:"value_up_warning"`
 	ValueDownWarning   map[string]int    `json:"value_down_warning"`
