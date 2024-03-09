@@ -20,7 +20,7 @@ function ServerSpace.new()
     server_space:create_index('process_name_idx', {
         type = 'tree',
         parts = { 'process_name' },
-        unique = false,
+        unique = true,
         if_not_exists = true
     })
 end
