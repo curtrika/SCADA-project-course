@@ -163,7 +163,7 @@ function Processes.ChangeProcess(request)
     if old_record == nil then
         return utils.responseError("not exist process_name", 402)
     end
-    if box.space.server_space.index.process_name_idx:get(process_name) then
+    if #box.space.server_space.index.process_name_idx:select(process_name)~=0 then
         return utils.responseError("Exist configs with this process name. Delete them firstly", 402)
     end
     if browse_name_main_node == nil then
