@@ -50,11 +50,11 @@ func NewProcessManager(ctx context.Context) *ProcessManager {
 
 func (pm *ProcessManager) StartProcess(ctx context.Context, machineConfig *models.MachineConfig) {
 
-	endpoint := machineConfig.ServerURL
+	endpointOPC := machineConfig.ServerURL
 	mapEndpoint := machineConfig.ServerURL + machineConfig.MachineName
 	machineCfg := machineConfig
 	ctx, cancel := context.WithCancel(ctx)
-	OPCClient, err := opcClient.SetupOPCUAConnection(endpoint)
+	OPCClient, err := opcClient.SetupOPCUAConnection(endpointOPC)
 	if err != nil {
 		logrus.Warnf("can't setup connection to OPC UA, err: %v", err)
 	}

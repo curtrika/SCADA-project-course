@@ -65,10 +65,12 @@ func (s *APIService) AddServerConfig(ctx context.Context) func(c *gin.Context) {
 func (s *APIService) UpdateServerConfig(ctx context.Context) func(c *gin.Context) {
 	return func(c *gin.Context) {
 		// ? Логика работы:
-		// * 1.	удалить старый клиент + закрыть коннект
-		// * 2.	сходить в тарантул за процессом
-		// * 3.	создать клиента
-		// * 4.	запустить StartProcess
+		// ? 	Прилетела старая урла
+		// * 	1. Удалить старый клиент + закрыть коннект по старому ключу
+		// * 	2. Завести новый ключ
+		// * 	3. Обогатиться названием процесса
+		// * 	4. Получить конфиг процесса
+		// * 	5. Запустить StartProcess
 
 		newServerConfig := struct {
 			models.ServerConfig
@@ -125,10 +127,10 @@ func (s *APIService) DeleteServerConfig(_ context.Context) func(c *gin.Context) 
 		// ! удалить сервер конфиг затем процесс
 		// * Прилетает "url_server", "machine_name"
 		// ? Логика работы:
-		// * 1.	Собираем endpoint to delete
-		// ! 2.	Если удаляем тачку, то удаляем и процесс ?
-		// ! 3.	Если да, закрываем коннект и удаляем все конфиги + процесс
-		// ! 4. Если нет, то где-то лопнул один гошник
+		// *	1.	Собираем endpoint to delete
+		// ! 	2.	Если удаляем тачку
+		// !	3.	Если да, закрываем коннект и удаляем все конфиги + процесс
+		// ! 	4. Если нет, то где-то лопнул один гошник
 		delCfg := struct {
 			ServerURL   string `json:"url_server"`
 			MachineName string `json:"machine_name"`
