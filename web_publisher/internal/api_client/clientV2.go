@@ -14,7 +14,6 @@ func (s *APIService) StartAPIV2(ctx context.Context, ginCfg *models.GinConfig) {
 	serverGroup.POST("/new_config", s.AddServerConfig(ctx))
 	serverGroup.POST("/change_config", s.UpdateServerConfig(ctx))
 	serverGroup.POST("/delete_config", s.DeleteServerConfig(ctx))
-	//serverGroup.GET("/get_config", boba)
 	processGroup := router.Group("/process")
 	// Ручки на добавление нет, потому что конфиг процесса получаем при обогащении
 	// Но хранить процессы необходимо, поскольку есть другие ручки и он нужен для горутин
