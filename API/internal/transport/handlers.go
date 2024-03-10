@@ -1,8 +1,6 @@
 package transport
 
 import (
-	"encoding/json"
-	"io/ioutil"
 	"net/http"
 	"service/internal/models"
 	"strconv"
@@ -27,16 +25,8 @@ func (r *router) echo(c *gin.Context) {
 func (r *router) changeValueHandler(c *gin.Context) {
 	var request models.Request
 
-	jsonData, err := ioutil.ReadAll(c.Request.Body)
-
-	if err != nil {
-
-	}
-
-	err = json.Unmarshal(jsonData, &request)
-
-	if err != nil {
-
+	if err := c.ShouldBindJSON(&request); err != nil {
+		c.JSON(http.StatusBadRequest, err)
 	}
 
 	response := r.service.ChangeValue(&request)
