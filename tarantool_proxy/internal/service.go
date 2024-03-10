@@ -33,7 +33,7 @@ func (p *TarantoolProxy) NewConfig(c *gin.Context) {
 	case 404:
 		c.JSON(http.StatusNotFound, errorResponse(err))
 	default:
-		c.JSON(http.StatusNoContent, gin.H{"message": "new server config created"})
+		c.JSON(http.StatusOK, gin.H{"message": "new server config created"})
 	}
 }
 
