@@ -19,7 +19,6 @@ import (
 type APIService struct {
 	processManager *processManager.ProcessManager
 	tarantoolApi   tarantool_http_client.TarantoolHTTPClient
-	ReflectMap     map[string]reflect.Type
 }
 
 func NewAPIService(pm *processManager.ProcessManager) *APIService {
@@ -28,7 +27,6 @@ func NewAPIService(pm *processManager.ProcessManager) *APIService {
 	return &APIService{
 		processManager: pm,
 		tarantoolApi:   tarantoolAPi,
-		ReflectMap:     make(map[string]reflect.Type),
 	}
 }
 func errorResponse(err error) gin.H {
@@ -43,21 +41,24 @@ func (s *APIService) AddServerConfig(ctx context.Context) func(c *gin.Context) {
 			return
 		}
 		// ! Вынести в отдельную функцию для удобства Updat'а
-		serverConfig, _ = s.getProcessName(serverConfig.ServerURL, serverConfig.MachineName)
-		processConfig, _ := s.getProcessConfig(serverConfig.ProcessName)
-		s.ReflectMap = s.makeModel(processConfig.NodesNames)
-		message := models.MessageToCommunicate{
-			MachineConfig: models.MachineConfig{
-				ServerConfig:  serverConfig,
-				ProcessConfig: processConfig,
-			},
-			MapAny: s.ReflectMap,
+		serverConfig, err := s.getProcessName(serverConfig.ServerURL, serverConfig.MachineName)
+		if err != nil {
+			logrus.Warnf("getProcessName got err: %v\n", err)
 		}
-		fmt.Printf("Got MapAny to send: %v\n", s.ReflectMap)
-		fmt.Println(message)
-		s.processManager.StartProcess(ctx, &models.MachineConfig{ServerConfig: serverConfig, ProcessConfig: processConfig})
-		s.processManager.UpdChan <- message
-		logrus.Info("message sent")
+		processConfig, err := s.getProcessConfig(serverConfig.ProcessName)
+		if err != nil {
+			logrus.Warnf("getProcessConfig got err: %v\n", err)
+		}
+		s.processManager.Mu.Lock()
+		mapTest := s.makeModel(processConfig.NodesNames)
+		s.processManager.Mu.Unlock()
+		s.processManager.StartProcess(
+			ctx,
+			&models.MachineConfig{
+				ServerConfig:  serverConfig,
+				ProcessConfig: processConfig},
+			mapTest)
+		s.processManager.UpdChanV2 <- struct{}{}
 		c.JSON(http.StatusOK, gin.H{"message": "server config added"})
 	}
 }
@@ -88,7 +89,6 @@ func (s *APIService) UpdateServerConfig(ctx context.Context) func(c *gin.Context
 			logrus.Warnf("can't close client, err: %v", err)
 			c.JSON(http.StatusBadRequest, errorResponse(err))
 		}
-		logrus.Info("Clients closed")
 		s.processManager.Mu.Lock()
 		delete(s.processManager.Processes, deleteEndpoint)
 		delete(s.processManager.CurrentConfigs, deleteEndpoint)
@@ -100,22 +100,18 @@ func (s *APIService) UpdateServerConfig(ctx context.Context) func(c *gin.Context
 		// * 2.Start
 		serverConfig, _ := s.getProcessName(newServerConfig.ServerURL, newServerConfig.MachineName)
 		processConfig, _ := s.getProcessConfig(serverConfig.ProcessName)
-		s.ReflectMap = s.makeModel(processConfig.NodesNames)
-		message := models.MessageToCommunicate{
-			MachineConfig: models.MachineConfig{
-				ServerConfig:  serverConfig,
-				ProcessConfig: processConfig,
-			},
-			MapAny: s.ReflectMap,
-		}
+		mapTest := s.makeModel(processConfig.NodesNames)
 		// * 2. End
 
 		// ? ----------------------
-		//fmt.Printf("Got MapAny to send: %v\n", s.ReflectMap)
-		//fmt.Println(message)
 		// * 3. 4. Start
-		s.processManager.StartProcess(ctx, &models.MachineConfig{ServerConfig: serverConfig, ProcessConfig: processConfig})
-		s.processManager.UpdChan <- message
+		s.processManager.StartProcess(
+			ctx,
+			&models.MachineConfig{
+				ServerConfig:  serverConfig,
+				ProcessConfig: processConfig},
+			mapTest)
+		s.processManager.UpdChanV2 <- struct{}{}
 		logrus.Info("message sent")
 
 		c.JSON(http.StatusOK, gin.H{"message": "Config updated successfully"})
@@ -155,37 +151,6 @@ func (s *APIService) DeleteServerConfig(_ context.Context) func(c *gin.Context) 
 	}
 }
 
-//
-//func HandlerGetServer(cfgUpdater *configUpdate.ConfigUpdaterV2) func(c *gin.Context) {
-//	return func(c *gin.Context) {
-//		c.Writer.Header().Set("Content-Type", "application/json")
-//
-//		var data struct {
-//			Endpoint string `json:"Endpoint"`
-//		}
-//		if err := c.ShouldBindJSON(&data); err != nil {
-//			c.JSON(http.StatusBadRequest, errorResponse(err))
-//		}
-//		cfgForEndpoint, err := cfgUpdater.GetServer(data.Endpoint)
-//		if err != nil {
-//			// return nothing
-//			c.JSON(http.StatusInternalServerError, errorResponse(err))
-//			return
-//		}
-//		c.JSON(http.StatusOK, cfgForEndpoint)
-//	}
-//}
-//
-//func HandlerGetAllServer(cfgUpdater *configUpdate.ConfigUpdaterV2) func(c *gin.Context) {
-//	return func(c *gin.Context) {
-//		c.Writer.Header().Set("Content-Type", "application/json")
-//
-//		cfgs := cfgUpdater.GetAllServer()
-//
-//		c.JSON(http.StatusOK, cfgs)
-//	}
-//}
-
 func (s *APIService) getProcessName(serverURL, machineName string) (models.ServerConfig, error) {
 	// in tarantool: url + machine name
 	request := struct {
@@ -202,7 +167,7 @@ func (s *APIService) getProcessName(serverURL, machineName string) (models.Serve
 	switch statusCode {
 	case 402:
 		logrus.Warnf("empty url_server or machine name")
-		return models.ServerConfig{}, nil
+		return models.ServerConfig{}, err
 	default:
 		var data []models.ServerConfig
 		err := json.Unmarshal(response, &data)
@@ -227,7 +192,7 @@ func (s *APIService) getProcessConfig(processName string) (models.ProcessConfig,
 	switch statusCode {
 	case 402:
 		logrus.Warnf("empty process")
-		return models.ProcessConfig{}, nil
+		return models.ProcessConfig{}, err
 	default:
 		var data []models.ProcessConfig
 		err := json.Unmarshal(response, &data)
