@@ -48,6 +48,7 @@ func (p *TarantoolProxy) Run(ginCfg *models.GinConfig) {
 	docsGroup.POST("/change_doc", p.ChangeDoc)
 	docsGroup.POST("/delete_doc", p.DeleteDoc)
 
+	logrus.Infof("Starting proxy on host: %v, port: %v", ginCfg.Host, ginCfg.Port)
 	err := router.Run(ginCfg.Host + ":" + ginCfg.Port)
 	if err != nil {
 		logrus.Panicf("Can't setup gin server. Host: %v Port: %v, err: %v", ginCfg.Host, ginCfg.Port, err)

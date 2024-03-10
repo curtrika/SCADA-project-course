@@ -86,6 +86,7 @@ func (s *APIService) UpdateServerConfig(ctx context.Context) func(c *gin.Context
 			logrus.Warnf("can't close client, err: %v", err)
 			c.JSON(http.StatusBadRequest, errorResponse(err))
 		}
+		logrus.Info("Clients closed")
 		s.processManager.Mu.Lock()
 		delete(s.processManager.Processes, deleteEndpoint)
 		delete(s.processManager.CurrentConfigs, deleteEndpoint)
@@ -108,8 +109,8 @@ func (s *APIService) UpdateServerConfig(ctx context.Context) func(c *gin.Context
 		// * 2. End
 
 		// ? ----------------------
-		fmt.Printf("Got MapAny to send: %v\n", s.ReflectMap)
-		fmt.Println(message)
+		//fmt.Printf("Got MapAny to send: %v\n", s.ReflectMap)
+		//fmt.Println(message)
 		// * 3. 4. Start
 		s.processManager.StartProcess(ctx, &models.MachineConfig{ServerConfig: serverConfig, ProcessConfig: processConfig})
 		s.processManager.UpdChan <- message
@@ -121,6 +122,7 @@ func (s *APIService) UpdateServerConfig(ctx context.Context) func(c *gin.Context
 
 func (s *APIService) DeleteServerConfig(_ context.Context) func(c *gin.Context) {
 	return func(c *gin.Context) {
+		// ! удалить сервер конфиг затем процесс
 		// * Прилетает "url_server", "machine_name"
 		// ? Логика работы:
 		// * 1.	Собираем endpoint to delete
@@ -131,12 +133,12 @@ func (s *APIService) DeleteServerConfig(_ context.Context) func(c *gin.Context) 
 			ServerURL   string `json:"url_server"`
 			MachineName string `json:"machine_name"`
 		}{}
-		if err := c.ShouldBindJSON(delCfg); err != nil {
+		if err := c.ShouldBindJSON(&delCfg); err != nil {
 			c.JSON(http.StatusBadRequest, errorResponse(err))
 			return
 		}
-		deleteEndpoint := delCfg.ServerURL + delCfg.MachineName
 
+		deleteEndpoint := delCfg.ServerURL + delCfg.MachineName
 		if proc, exists := s.processManager.Processes[deleteEndpoint]; exists {
 			err := opcClient.CloseClient(context.Background(), proc.OPCClient)
 			if err != nil {

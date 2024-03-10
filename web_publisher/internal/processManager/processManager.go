@@ -49,8 +49,7 @@ func NewProcessManager(ctx context.Context) *ProcessManager {
 }
 
 func (pm *ProcessManager) StartProcess(ctx context.Context, machineConfig *models.MachineConfig) {
-	pm.Mu.Lock()
-	defer pm.Mu.Unlock()
+
 	endpoint := machineConfig.ServerURL
 	mapEndpoint := machineConfig.ServerURL + machineConfig.MachineName
 	machineCfg := machineConfig
@@ -63,8 +62,10 @@ func (pm *ProcessManager) StartProcess(ctx context.Context, machineConfig *model
 		OPCClient:  OPCClient,
 		cancelFunc: cancel,
 	}
+	pm.Mu.Lock()
 	pm.Processes[mapEndpoint] = process
 	pm.CurrentConfigs[mapEndpoint] = machineCfg
+	pm.Mu.Unlock()
 }
 
 func (pm *ProcessManager) ProcessConfiguration(ctx context.Context) {
@@ -73,12 +74,14 @@ func (pm *ProcessManager) ProcessConfiguration(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case message := <-pm.UpdChan:
-			logrus.Infof("Got message %v", message)
+			//logrus.Infof("Got message %v", message)
 			// Запускаем горутину для каждого endpoint
+			pm.Mu.Lock()
 			for endpoint := range pm.CurrentConfigs {
 				fmt.Println(pm.CurrentConfigs[endpoint])
 				go pm.processData(ctx, endpoint, message.MapAny)
 			}
+			pm.Mu.Unlock()
 		}
 	}
 }
@@ -161,7 +164,7 @@ func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua
 						Body string `msgpack:"body"`
 					}
 					//TODO handle status codes
-					_, _, err := pm.tarantoolApi.Call("/api/spaces/create_space", struct {
+					_, _, _ = pm.tarantoolApi.Call("/api/spaces/create_space", struct {
 						ServerURL   string `json:"url_server"`
 						MachineName string `json:"machine_name"`
 						ProcessName string `json:"process_name"`
@@ -170,9 +173,9 @@ func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua
 						MachineName: currCfg.MachineName,
 						ProcessName: currCfg.ProcessName,
 					})
-					if err != nil {
-						logrus.Warnf("unable to make request to tarantool, err: %v", err)
-					}
+					//if err != nil {
+					//	logrus.Warnf("unable to make request to tarantool, err: %v", err)
+					//}
 					requestStruct := dynamicStruct(dataMap)
 
 					currentTime := time.Now()
@@ -181,11 +184,11 @@ func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua
 					requestExtendedStruct := extendDynamicStruct(requestStruct, "dt", dateTimeString, "dt")
 					requestExtendedStruct = extendDynamicStruct(requestExtendedStruct, "unix", unixTime, "dt_unix")
 					// Выводим теги msgpack для всех полей структуры
-					printStructTags(requestExtendedStruct)
-					err = pm.tarantoolLeader.CallWithOutput(functionName+"_import_data", []interface{}{requestExtendedStruct}, []interface{}{&dataTar})
-					if err != nil {
-						logrus.Warnf("[%v]error with pavuk, err :%v", functionName+"_import_data", err)
-					}
+					//printStructTags(requestExtendedStruct)
+					_ = pm.tarantoolLeader.CallWithOutput(functionName+"_import_data", []interface{}{requestExtendedStruct}, []interface{}{&dataTar})
+					//if err != nil {
+					//	logrus.Warnf("[%v]error with pavuk, err :%v", functionName+"_import_data", err)
+					//}
 				}
 			}
 		}
