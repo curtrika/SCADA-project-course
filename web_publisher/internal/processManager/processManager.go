@@ -78,7 +78,6 @@ func (pm *ProcessManager) ProcessConfiguration(ctx context.Context) {
 			// Запускаем горутину для каждого endpoint
 			pm.Mu.Lock()
 			for endpoint := range pm.CurrentConfigs {
-				fmt.Println(pm.CurrentConfigs[endpoint])
 				go pm.processData(ctx, endpoint, message.MapAny)
 			}
 			pm.Mu.Unlock()
@@ -154,12 +153,13 @@ func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua
 			}
 			switch x := res.Value.(type) {
 			case *ua.DataChangeNotification:
+				// ! Дубли в тарантуле из-за того, что данные получаем раз в секунду
 				for _, item := range x.MonitoredItems {
 					data := item.Value.Value.Value()
 					//log.Printf("[%v]Got item to monitor with sub node name %v = %v", endpoint, subMap[res.SubscriptionID], data)
 					dataMap[subMap[res.SubscriptionID]] = data
 					currCfg := pm.CurrentConfigs[endpoint]
-					functionName := "space_" + utils.RemoveColon(currCfg.ServerURL) + "_" + currCfg.MachineName + "_" + currCfg.ProcessName
+					functionName := "space_" + utils.RemoveColonAndDot(currCfg.ServerURL) + "_" + currCfg.MachineName + "_" + currCfg.ProcessName
 					var dataTar struct {
 						Body string `msgpack:"body"`
 					}
@@ -169,7 +169,7 @@ func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua
 						MachineName string `json:"machine_name"`
 						ProcessName string `json:"process_name"`
 					}{
-						ServerURL:   utils.RemoveColon(currCfg.ServerURL),
+						ServerURL:   utils.RemoveColonAndDot(currCfg.ServerURL),
 						MachineName: currCfg.MachineName,
 						ProcessName: currCfg.ProcessName,
 					})

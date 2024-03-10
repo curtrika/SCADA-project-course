@@ -107,6 +107,8 @@ func KeysToSlice(m map[string]reflect.Type) []string {
 	return keys
 }
 
-func RemoveColon(s string) string {
-	return strings.Replace(s, ":", "", -1)
+func RemoveColonAndDot(s string) string {
+	s = strings.ReplaceAll(s, ":", "")
+	s = strings.ReplaceAll(s, ".", "")
+	return s
 }
