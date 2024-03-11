@@ -40,7 +40,6 @@ func (s *APIService) AddServerConfig(ctx context.Context) func(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, errorResponse(err))
 			return
 		}
-		// ! Вынести в отдельную функцию для удобства Updat'а
 		serverConfig, err := s.getProcessName(serverConfig.ServerURL, serverConfig.MachineName)
 		if err != nil {
 			logrus.Warnf("getProcessName got err: %v\n", err)
@@ -65,14 +64,6 @@ func (s *APIService) AddServerConfig(ctx context.Context) func(c *gin.Context) {
 
 func (s *APIService) UpdateServerConfig(ctx context.Context) func(c *gin.Context) {
 	return func(c *gin.Context) {
-		// ? Логика работы:
-		// ? 	Прилетела старая урла
-		// * 	1. Удалить старый клиент + закрыть коннект по старому ключу
-		// * 	2. Завести новый ключ
-		// * 	3. Обогатиться названием процесса
-		// * 	4. Получить конфиг процесса
-		// * 	5. Запустить StartProcess
-
 		newServerConfig := struct {
 			models.ServerConfig
 			ServerURLOld   string `json:"url_server_old"`
@@ -82,7 +73,6 @@ func (s *APIService) UpdateServerConfig(ctx context.Context) func(c *gin.Context
 			c.JSON(http.StatusBadRequest, errorResponse(err))
 			return
 		}
-		// * 1. Start
 		deleteEndpoint := newServerConfig.ServerURLOld + newServerConfig.MachineNameOld
 		err := opcClient.CloseClient(ctx, s.processManager.Processes[deleteEndpoint].OPCClient)
 		if err != nil {
@@ -93,18 +83,9 @@ func (s *APIService) UpdateServerConfig(ctx context.Context) func(c *gin.Context
 		delete(s.processManager.Processes, deleteEndpoint)
 		delete(s.processManager.CurrentConfigs, deleteEndpoint)
 		s.processManager.Mu.Unlock()
-		// * 1. End
-
-		// ? ----------------------
-
-		// * 2.Start
 		serverConfig, _ := s.getProcessName(newServerConfig.ServerURL, newServerConfig.MachineName)
 		processConfig, _ := s.getProcessConfig(serverConfig.ProcessName)
 		mapTest := s.makeModel(processConfig.NodesNames)
-		// * 2. End
-
-		// ? ----------------------
-		// * 3. 4. Start
 		s.processManager.StartProcess(
 			ctx,
 			&models.MachineConfig{
@@ -120,13 +101,6 @@ func (s *APIService) UpdateServerConfig(ctx context.Context) func(c *gin.Context
 
 func (s *APIService) DeleteServerConfig(_ context.Context) func(c *gin.Context) {
 	return func(c *gin.Context) {
-		// ! удалить сервер конфиг затем процесс
-		// * Прилетает "url_server", "machine_name"
-		// ? Логика работы:
-		// *	1.	Собираем endpoint to delete
-		// ! 	2.	Если удаляем тачку
-		// !	3.	Если да, закрываем коннект и удаляем все конфиги + процесс
-		// ! 	4. Если нет, то где-то лопнул один гошник
 		delCfg := struct {
 			ServerURL   string `json:"url_server"`
 			MachineName string `json:"machine_name"`

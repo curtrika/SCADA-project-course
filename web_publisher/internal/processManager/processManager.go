@@ -21,12 +21,11 @@ type ProcessManager struct {
 	tarantoolLeader tarantool_db_client.TarantoolDBClient
 	tarantoolApi    tarantool_http_client.TarantoolHTTPClient
 	Mu              sync.Mutex
-	// string in map = serverURL + machineName
-	CurrentConfigs map[string]*models.MachineConfig
-	Processes      map[string]*Process
-	cancelFunc     map[string]context.CancelFunc
-	UpdChanV2      chan struct{}
-	MapTest        map[string]map[string]reflect.Type
+	CurrentConfigs  map[string]*models.MachineConfig
+	Processes       map[string]*Process
+	cancelFunc      map[string]context.CancelFunc
+	UpdChanV2       chan struct{}
+	MapTest         map[string]map[string]reflect.Type
 }
 
 type Process struct {
@@ -78,8 +77,6 @@ func (pm *ProcessManager) ProcessConfiguration(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case _ = <-pm.UpdChanV2:
-			logrus.Info("got message")
-			// Запускаем горутину для каждого endpoint
 			for endpoint := range pm.CurrentConfigs {
 				go pm.processData(ctx, endpoint)
 			}
@@ -88,10 +85,7 @@ func (pm *ProcessManager) ProcessConfiguration(ctx context.Context) {
 }
 
 func (pm *ProcessManager) processData(ctx context.Context, endpoint string) {
-	// Создаем новый контекст и связываем его с каналом отмены
 	ctx, cancel := context.WithCancel(ctx)
-
-	// Сохраняем cancel функцию для возможности отмены выполнения горутины
 	pm.Mu.Lock()
 	pm.cancelFunc[endpoint] = cancel
 	currCfg, ok := pm.CurrentConfigs[endpoint]
@@ -109,21 +103,17 @@ func (pm *ProcessManager) processData(ctx context.Context, endpoint string) {
 				logrus.Warnf("can't get main node ID, err: %v", err)
 				continue
 			}
-			// Получение всех внутренних нод по айдишнику главной
 			nodes, err := opcClient.BrowseAllNodesFromHandler(pm.Processes[endpoint].OPCClient, mainNodeID)
 			if err != nil {
-				// Обработка ошибки получения узлов
 				logrus.Warnf("Error browsing nodes: %v", err)
 				continue
 			}
-			// Подписка на изменения
 			notifyCh, _, subMap, err := opcClient.SubscribeToNodes(ctx, endpoint, pm.Processes[endpoint].OPCClient, pm.MapTest[endpoint], nodes)
 			if err != nil {
 				// Обработка ошибки подписки на узлы
 				logrus.Warnf("Error subscribing to nodes: %v", err)
 				continue
 			}
-
 			_, _, _ = pm.tarantoolApi.Call("/api/spaces/create_space", struct {
 				ServerURL   string `json:"url_server"`
 				MachineName string `json:"machine_name"`
@@ -138,23 +128,8 @@ func (pm *ProcessManager) processData(ctx context.Context, endpoint string) {
 	}
 }
 
-/*
-	ЧТО НЕОБХОДИМО СДЕЛАТЬ
-
-		После истечения 10 секунд того как в канал перестали поступать даннные (сервер упал/тачка офф),
-			то необходимо удалить старый коннект к серверу и попытаться подключиться снова с конфигурацией, которая была
-			ВАЖНО: существует метод updateConfig в api_client, который удаляет старый коннект и создает новый
-					может быть стоит использовать его
-			НО: при использовании метода updateConfig, MonitorChanges считает, что даные перестали поступать и
-				спустя 10 секунд заходить в case <-time.After(timeout).
-				ТАКОГО БЫТЬ НЕ ДОЛЖНО
-
-*/
-
 func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua.PublishNotificationData, subMap map[uint32]string) {
-	//timeout := time.After(time.Second * 10)
-	//TODO subList []*opcua.Subscription, think over subscription list to cancel if timeout
-	//logrus.Infof("Start monitoring server: %v, machine: %v, process: %v", pm.CurrentConfigs[endpoint].ServerURL, pm.CurrentConfigs[endpoint].MachineName, pm.CurrentConfigs[endpoint].ProcessName)
+	logrus.Infof("Start monitoring server: %v, machine: %v, process: %v", pm.CurrentConfigs[endpoint].ServerURL, pm.CurrentConfigs[endpoint].MachineName, pm.CurrentConfigs[endpoint].ProcessName)
 	dataMap := make(map[string]interface{})
 	for {
 		select {
@@ -165,19 +140,13 @@ func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua
 			}
 			switch x := res.Value.(type) {
 			case *ua.DataChangeNotification:
-				// ! Дубли в тарантуле из-за того, что данные получаем раз в секунду
 				for _, item := range x.MonitoredItems {
 					data := item.Value.Value.Value()
-					//log.Printf("[%v]Got item to monitor with sub node name %v = %v", endpoint, subMap[res.SubscriptionID], data)
 					dataMap[subMap[res.SubscriptionID]] = data
 					currCfg := pm.CurrentConfigs[endpoint]
 					var dataTar struct {
 						Body string `msgpack:"body"`
 					}
-
-					//if err != nil {
-					//	logrus.Warnf("unable to make request to tarantool, err: %v", err)
-					//}
 
 					requestStruct := dynamicStruct(dataMap)
 					currentTime := time.Now()
@@ -185,14 +154,12 @@ func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua
 					unixTime := currentTime.Unix()
 					requestExtendedStruct := extendDynamicStruct(requestStruct, "dt", dateTimeString, "dt")
 					requestExtendedStruct = extendDynamicStruct(requestExtendedStruct, "unix", unixTime, "dt_unix")
-					// Выводим теги msgpack для всех полей структуры
-					//printStructTags(requestExtendedStruct)
 
 					functionName := "space_" + utils.RemoveColonAndDot(currCfg.ServerURL) + "_" + currCfg.MachineName + "_" + currCfg.ProcessName
-					_ = pm.tarantoolLeader.CallWithOutput(functionName+"_import_data", []interface{}{requestExtendedStruct}, []interface{}{&dataTar})
-					//if err != nil {
-					//	logrus.Warnf("[%v]error with pavuk, err :%v", functionName+"_import_data", err)
-					//}
+					err := pm.tarantoolLeader.CallWithOutput(functionName+"_import_data", []interface{}{requestExtendedStruct}, []interface{}{&dataTar})
+					if err != nil {
+						logrus.Warnf("[%v]error with db, err: %v", functionName+"_import_data", err)
+					}
 				}
 			}
 		}
@@ -247,19 +214,16 @@ func dynamicStruct(dataMap map[string]interface{}) interface{} {
 	return dynamicStructValue.Interface()
 }
 
-// extendDynamicStruct добавляет новое поле в структуру, созданную с помощью DynamicStruct.
 func extendDynamicStruct(dynamicStruct interface{}, newFieldName string, newFieldValue interface{}, msgpackTag string) interface{} {
 	dynamicStructValue := reflect.ValueOf(dynamicStruct)
 	dynamicStructType := dynamicStructValue.Type()
 
-	// Создаем новую структуру, которая включает в себя все поля из исходной структуры, а также новое поле.
 	newFields := make([]reflect.StructField, dynamicStructType.NumField()+1)
 	for i := 0; i < dynamicStructType.NumField(); i++ {
 		field := dynamicStructType.Field(i)
 		newFields[i] = field
 	}
 
-	// Добавляем новое поле с указанным тегом msgpack.
 	newFieldType := reflect.TypeOf(newFieldValue)
 	newFields[len(newFields)-1] = reflect.StructField{
 		Name: strings.Title(newFieldName),
@@ -270,44 +234,11 @@ func extendDynamicStruct(dynamicStruct interface{}, newFieldName string, newFiel
 	newStructType := reflect.StructOf(newFields)
 	newStructValue := reflect.New(newStructType).Elem()
 
-	// Копируем значения из исходной структуры в новую структуру.
 	for i := 0; i < dynamicStructType.NumField(); i++ {
 		field := dynamicStructType.Field(i)
 		newStructValue.FieldByName(field.Name).Set(dynamicStructValue.Field(i))
 	}
 
-	// Устанавливаем значение для нового поля.
 	newStructValue.FieldByName(strings.Title(newFieldName)).Set(reflect.ValueOf(newFieldValue))
-
 	return newStructValue.Interface()
-}
-
-// printStructTags выводит имена и теги msgpack для всех полей структуры.
-func printStructTags(structValue interface{}) {
-	structType := reflect.TypeOf(structValue)
-	for i := 0; i < structType.NumField(); i++ {
-		field := structType.Field(i)
-		msgpackTag := field.Tag.Get("msgpack")
-		fmt.Printf("Field: %s, msgpack tag: %s\n", field.Name, msgpackTag)
-	}
-}
-
-// SeeResult only for test
-func _() {
-	// Исходная карта с разными типами значений
-	dataMap := map[string]interface{}{
-		"vrLevelA": 50,
-		"vrLevelB": 86.60254,
-		"vrLevelC": "Some string",
-		"vrLevelD": float32(123.45),
-	}
-
-	// Создаем структуру с помощью DynamicStruct
-	dynamicStruct := dynamicStruct(dataMap)
-
-	// Добавляем новое поле в структуру с помощью ExtendDynamicStruct
-	extendedStruct := extendDynamicStruct(dynamicStruct, "dt", "2023-04-01", "dt")
-
-	// Выводим теги msgpack для всех полей структуры
-	printStructTags(extendedStruct)
 }
