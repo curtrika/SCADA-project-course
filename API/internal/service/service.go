@@ -3,11 +3,12 @@ package service
 import (
 	"context"
 	"fmt"
-	"github.com/AlexandrLevkovets/opcua/ua"
 	"log"
 	"service/internal/OPC"
 	"service/internal/config"
 	"service/internal/models"
+
+	"github.com/AlexandrLevkovets/opcua/ua"
 )
 
 type Service interface {
@@ -38,30 +39,30 @@ func (s *service) ChangeValue(request *models.Request) string {
 		log.Panicf("Invalid node id: %v", err)
 	}
 
-	v, err := ua.NewVariant(request.NewValue)
+	newValue, err := ua.NewVariant(request.NewValue)
 	if err != nil {
 		log.Panicf("Invalid value: %v", err)
 	}
 
-	log.Printf("got client: %v, node: %v, val: %v", client, id, v)
-	req := &ua.WriteRequest{
+	log.Printf("got client: %v, node: %v, val: %v", client, id, newValue)
+	writeRequest := &ua.WriteRequest{
 		NodesToWrite: []*ua.WriteValue{
 			{
 				NodeID:      id,
 				AttributeID: ua.AttributeIDValue,
 				Value: &ua.DataValue{
 					EncodingMask: ua.DataValueValue,
-					Value:        v,
+					Value:        newValue,
 				},
 			},
 		},
 	}
 
-	resp, err := client.Write(ctx, req)
+	writeResponsible, err := client.Write(ctx, writeRequest)
 	if err != nil {
 		log.Fatalf("Write failed: %s", err)
 	}
-	log.Printf("%v", resp.Results[0])
+	log.Printf("%v", writeResponsible.Results[0])
 
 	return "OK"
 }
