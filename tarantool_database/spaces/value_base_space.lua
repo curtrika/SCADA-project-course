@@ -86,9 +86,12 @@ function createNewSpace(url_server, machine_name, process_name)
         for j, val in pairs(mapping[i]) do
             if tostring(val) == "integer" or tostring(val) == "number" then
                 table.insert(fields, {
-                    { name = tostring(j), type = tostring(val), is_nullable = true },
-                    { name = tostring(j), type = tostring(val) .. "_oracle", is_nullable = true }
+                     name = tostring(j), type = tostring(val), is_nullable = true
                 })
+                table.insert(fields, {
+                    name = tostring(j), type = (tostring(val) .. "_oracle"), is_nullable = true \
+                })
+
             else
                 table.insert(fields, {
                     name = tostring(j), type = tostring(val), is_nullable = true
