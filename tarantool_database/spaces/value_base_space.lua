@@ -130,7 +130,7 @@ function createFunctionsForSpace(space_name, process_name)
         for _, record in ipairs(prev_records) do
             if #record ~= 0 then
                 for _, field in ipairs(true_fields) do
-                    speed_sum[field] = speed_sum + (data[field] - record[field]) / (current_dt_unix - record.dt_unix)
+                    speed_sum[field] = speed_sum[field] + (data[field] - record[field]) / (current_dt_unix - record.dt_unix)
                     count[field] = count[field] + 1
                 end
             end
