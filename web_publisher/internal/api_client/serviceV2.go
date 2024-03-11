@@ -62,43 +62,6 @@ func (s *APIService) AddServerConfig(ctx context.Context) func(c *gin.Context) {
 	}
 }
 
-func (s *APIService) UpdateServerConfig(ctx context.Context) func(c *gin.Context) {
-	return func(c *gin.Context) {
-		newServerConfig := struct {
-			models.ServerConfig
-			ServerURLOld   string `json:"url_server_old"`
-			MachineNameOld string `json:"machine_name_old"`
-		}{}
-		if err := c.ShouldBindJSON(&newServerConfig); err != nil {
-			c.JSON(http.StatusBadRequest, errorResponse(err))
-			return
-		}
-		deleteEndpoint := newServerConfig.ServerURLOld + newServerConfig.MachineNameOld
-		err := opcClient.CloseClient(ctx, s.processManager.Processes[deleteEndpoint].OPCClient)
-		if err != nil {
-			logrus.Warnf("can't close client, err: %v", err)
-			c.JSON(http.StatusBadRequest, errorResponse(err))
-		}
-		s.processManager.Mu.Lock()
-		delete(s.processManager.Processes, deleteEndpoint)
-		delete(s.processManager.CurrentConfigs, deleteEndpoint)
-		s.processManager.Mu.Unlock()
-		serverConfig, _ := s.getProcessName(newServerConfig.ServerURL, newServerConfig.MachineName)
-		processConfig, _ := s.getProcessConfig(serverConfig.ProcessName)
-		mapTest := s.makeModel(processConfig.NodesNames)
-		s.processManager.StartProcess(
-			ctx,
-			&models.MachineConfig{
-				ServerConfig:  serverConfig,
-				ProcessConfig: processConfig},
-			mapTest)
-		s.processManager.UpdChanV2 <- struct{}{}
-		logrus.Info("message sent")
-
-		c.JSON(http.StatusOK, gin.H{"message": "Config updated successfully"})
-	}
-}
-
 func (s *APIService) DeleteServerConfig(_ context.Context) func(c *gin.Context) {
 	return func(c *gin.Context) {
 		delCfg := struct {
