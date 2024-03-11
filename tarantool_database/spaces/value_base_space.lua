@@ -23,7 +23,7 @@ function ValueBaseSpace.AddSpace(request)
     local url_server = tostring(req.url_server)
     local machine_name = tostring(req.machine_name)
     local process_name = tostring(req.process_name)
-    if box.space.value_base_space:get{url_server, machine_name, process_name} ~=nil then
+    if box.space.value_base_space:get { url_server, machine_name, process_name } ~= nil then
         return utils.responseError("Duplicate space", 402)
     end
     createNewSpace(url_server, machine_name, process_name)
@@ -84,9 +84,16 @@ function createNewSpace(url_server, machine_name, process_name)
     }
     for i = 1, #mapping do
         for j, val in pairs(mapping[i]) do
-            table.insert(fields, {
-                name = tostring(j), type = tostring(val), is_nullable = true
-            })
+            if tostring(val) == "integer" or tostring(val) == "number" then
+                table.insert(fields, {
+                    { name = tostring(j), type = tostring(val), is_nullable = true },
+                    { name = tostring(j), type = tostring(val) .. "_oracle", is_nullable = true }
+                })
+            else
+                table.insert(fields, {
+                    name = tostring(j), type = tostring(val), is_nullable = true
+                })
+            end
         end
     end
     log.info("space prepera complited]")
@@ -101,35 +108,55 @@ function createFunctionsForSpace(space_name, process_name)
         local insert_data = {}
         local process = box.space.processes:get { process_name }
         local nodes_names = process.nodes_names
-        local fields = {'dt', 'dt_unix'}
-        log.info(data)
+        local fields = { 'dt', 'dt_unix' }
         for val, _ in pairs(nodes_names) do
             table.insert(fields, val)
         end
-        log.info(fields)
-        table.insert(insert_data, box.NULL)
+        -- Поиск двух ближайших значений в базе данных по времени для расчета скользящей прямой
+        local current_dt_unix = data['dt_unix']
+        local prev_records = box.space[space_name].dt_unix_idx:select({ current_dt_unix }, { iterator = 'LE', limit = 30 })
+
+        local speed_sum = {}
+        local count = {}
+        local true_fields = {}
+        for key, val in pairs(nodes_names) do
+            if val == "integer" or val == "number" then
+                table.insert(true_fields, key)
+            end
+        end
+        for _, record in ipairs(prev_records) do
+            if #record ~= 0 then
+                for _, field in ipairs(true_fields) do
+                    speed_sum[field] = speed_sum + (data[field] - record[field]) / (current_dt_unix - record.dt_unix)
+                    count[field] = count[field] + 1
+                end
+            end
+        end
+        local current_value = {}
+        for key, val in ipairs(speed_sum) do
+            local average_speed = val / count[key]
+            current_value[key] = data[key] + average_speed
+        end
         for _, field in ipairs(fields) do
             table.insert(insert_data, data[field])
         end
-        log.info(insert_data)
         box.space[space_name]:insert(insert_data)
-        log.info(utils.toRFC3339(os.time()))
     end
-    --- @param request {date: string}
-    server:route({ path = 'api/'.. "get_data_by_date_from" ..space_name, method = 'GET' }, function(request)
-        local req = request:json()
-        local unix = utils.toUnix(req.date)
-        local finalTable = box.space[space_name].index.dt_unix_idx:select({ unix }, { iterator = 'GE' })
-        if finalTable ~= nil and #finalTable > 0 then
-            return utils.responseRaw(finalTable)
-        end
-        return utils.responseRaw(nil)
-    end)
+end
+--- @param request {date: string} server:route({ path = 'api/' .. "get_data_by_date_from" .. space_name, method = 'GET' }, function(request)
+    local req = request:json()
+    local unix = utils.toUnix(req.date)
+    local finalTable = box.space[space_name].index.dt_unix_idx:select({ unix }, { iterator = 'GE' })
+    if finalTable ~= nil and #finalTable > 0 then
+        return utils.responseRaw(finalTable)
+    end
+    return utils.responseRaw(nil)
+end)
 end
 
 function deleteSpace(url_server, machine_name, process_name)
-    local space_name = 'space_' .. url_server .. '_' .. machine_name .. '_' .. process_name
-    box.space[space_name]:drop()
+local space_name = 'space_' .. url_server .. '_' .. machine_name .. '_' .. process_name
+box.space[space_name]:drop()
 end
 
 return ValueBaseSpace
