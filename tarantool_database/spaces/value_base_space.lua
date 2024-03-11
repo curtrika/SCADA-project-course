@@ -137,9 +137,15 @@ function createFunctionsForSpace(space_name, process_name)
         end
         log.info(speed_sum)
         local current_value = {}
-        for key, val in ipairs(speed_sum) do
-            local average_speed = val / count[key]
-            current_value[key] = data[key] + average_speed
+        if speed_sum == {} then
+            for _, field in ipairs(true_fields) do
+                current_value[field] = box.NULL
+            end
+        else
+            for key, val in ipairs(speed_sum) do
+                local average_speed = val / count[key]
+                current_value[key] = data[key] + average_speed
+            end
         end
         log.info(current_value)
         for _, field in ipairs(fields) do
