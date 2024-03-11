@@ -89,9 +89,8 @@ function createNewSpace(url_server, machine_name, process_name)
                      name = tostring(j), type = tostring(val), is_nullable = true
                 })
                 table.insert(fields, {
-                    name = tostring(j), type = (tostring(val) .. "_oracle"), is_nullable = true \
+                    name = tostring(j), type = (tostring(val) .. "_oracle"), is_nullable = true
                 })
-
             else
                 table.insert(fields, {
                     name = tostring(j), type = tostring(val), is_nullable = true
