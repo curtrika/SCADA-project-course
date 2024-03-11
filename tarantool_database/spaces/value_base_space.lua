@@ -147,18 +147,18 @@ function createFunctionsForSpace(space_name, process_name)
         end
         box.space[space_name]:insert(insert_data)
     end
-end
---- @param request {date: string}
+    --- @param request {date: string}
 
-server:route({ path = 'api/' .. "get_data_by_date_from" .. space_name, method = 'GET' }, function(request)
-    local req = request:json()
-    local unix = utils.toUnix(req.date)
-    local finalTable = box.space[space_name].index.dt_unix_idx:select({ unix }, { iterator = 'GE' })
-    if finalTable ~= nil and #finalTable > 0 then
-        return utils.responseRaw(finalTable)
-    end
-    return utils.responseRaw(nil)
-end)
+    server:route({ path = 'api/' .. "get_data_by_date_from" .. space_name, method = 'GET' }, function(request)
+        local req = request:json()
+        local unix = utils.toUnix(req.date)
+        local finalTable = box.space[space_name].index.dt_unix_idx:select({ unix }, { iterator = 'GE' })
+        if finalTable ~= nil and #finalTable > 0 then
+            return utils.responseRaw(finalTable)
+        end
+        return utils.responseRaw(nil)
+    end)
+end
 
 function deleteSpace(url_server, machine_name, process_name)
     local space_name = 'space_' .. url_server .. '_' .. machine_name .. '_' .. process_name
