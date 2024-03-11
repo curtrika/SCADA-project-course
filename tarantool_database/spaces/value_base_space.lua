@@ -151,7 +151,9 @@ function createFunctionsForSpace(space_name, process_name)
         for _, field in ipairs(fields) do
             if current_value[field] == false or current_value[field] ~= nil then
                 table.insert(insert_data, data[field])
-                table.insert(insert_data, current_value[field])
+                if current_value[field] == false then
+                    table.insert(insert_data, box.NULL)
+                end
             else
                 table.insert(insert_data, data[field])
             end
