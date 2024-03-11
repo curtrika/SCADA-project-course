@@ -61,7 +61,7 @@ function createIndexAndSeq(url_server, machine_name, process_name)
     box.space[space_name]:create_index('dt_unix_idx', {
         type = 'tree',
         parts = { 'dt_unix' },
-        unique = false,
+        unique = true,
         if_not_exists = true
     })
 end
@@ -107,6 +107,10 @@ end
 
 function createFunctionsForSpace(space_name, process_name)
     _G[space_name .. '_import_data'] = function(data)
+        local old_record = box.space[space_name].index.dt_unix_idx:get({data.dt_unix})
+        if old_record ~= nil then
+            return
+        end
         local insert_data = { box.NULL }
         local process = box.space.processes:get { process_name }
         local nodes_names = process.nodes_names
