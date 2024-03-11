@@ -153,6 +153,8 @@ function createFunctionsForSpace(space_name, process_name)
                 table.insert(insert_data, data[field])
                 if current_value[field] == false then
                     table.insert(insert_data, box.NULL)
+                else
+                    table.insert(insert_data, current_value[field])
                 end
             else
                 table.insert(insert_data, data[field])
