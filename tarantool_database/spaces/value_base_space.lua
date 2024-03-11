@@ -137,9 +137,9 @@ function createFunctionsForSpace(space_name, process_name)
         end
         log.info(speed_sum)
         local current_value = {}
-        if speed_sum == {} then
+        if #speed_sum == 0 then
             for _, field in ipairs(true_fields) do
-                current_value[field] = box.NULL
+                current_value[field] = false
             end
         else
             for key, val in ipairs(speed_sum) do
@@ -149,7 +149,7 @@ function createFunctionsForSpace(space_name, process_name)
         end
         log.info(current_value)
         for _, field in ipairs(fields) do
-            if current_value[field] ~= nil then
+            if current_value[field] == false or current_value[field] ~= nil then
                 table.insert(insert_data, data[field])
                 table.insert(insert_data, current_value[field])
             else
