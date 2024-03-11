@@ -107,7 +107,7 @@ end
 
 function createFunctionsForSpace(space_name, process_name)
     _G[space_name .. '_import_data'] = function(data)
-        local insert_data = {}
+        local insert_data = {box.NULL}
         local process = box.space.processes:get { process_name }
         local nodes_names = process.nodes_names
         local fields = { 'dt', 'dt_unix' }
