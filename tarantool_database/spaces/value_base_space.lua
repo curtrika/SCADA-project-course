@@ -133,6 +133,9 @@ function createFunctionsForSpace(space_name, process_name)
                     if speed_sum[field] == nil then
                         speed_sum[field] = 0
                     end
+                    if count[field] == nil then
+                        count[field] = 0
+                    end
                     speed_sum[field] = speed_sum[field] + (data[field] - record[field]) / (current_dt_unix - record.dt_unix)
                     count[field] = count[field] + 1
                 end
