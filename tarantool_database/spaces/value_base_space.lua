@@ -102,7 +102,7 @@ function createNewSpace(url_server, machine_name, process_name)
     local new_space = box.schema.create_space(space_name, { engine = 'vinyl', format = fields, if_not_exists = true, field_count = #fields, is_sync = true })
     log.info("space creation complited]")
 
-    --createFunctionsForSpace(space_name, process_name)
+    createFunctionsForSpace(space_name, process_name)
 end
 
 function createFunctionsForSpace(space_name, process_name)
@@ -142,12 +142,12 @@ function createFunctionsForSpace(space_name, process_name)
             end
         end
         local current_value = {}
-        if speed_sum[fields[1]] == nil then
+        if speed_sum[true_fields[1]] == nil then
             for _, field in ipairs(true_fields) do
                 current_value[field] = false
             end
         else
-            for key, val in ipairs(speed_sum) do
+            for key, val in pairs(speed_sum) do
                 if count[key] == 0 then
                     current_value[key] = data[key]
                 else
