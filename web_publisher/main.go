@@ -25,8 +25,3 @@ func main() {
 	logrus.Info("Waiting for shutdown..")
 	utils.WaitForShutdown(ctx, cancel)
 }
-
-/*
-TODO
-	3 ретрая, sleep на 2 секунды в обогащении конфига через тарантул
-*/

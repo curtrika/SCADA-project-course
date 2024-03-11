@@ -9,13 +9,7 @@ import (
 	"syscall"
 )
 
-// graceful shutdown doesn't work correctly
-// look for data race: 60, 42 lines
-//panic: send on closed channel
-
-// WaitForShutdown func for make a graceful shutdown for test
 func WaitForShutdown(ctx context.Context, cancel context.CancelFunc) {
-	// Ожидание сигнала завершения (например, Ctrl+C)
 	shutdownCh := make(chan struct{})
 	go func() {
 		var wg sync.WaitGroup
@@ -37,7 +31,6 @@ func WaitForShutdown(ctx context.Context, cancel context.CancelFunc) {
 }
 
 func waitForSignal(signalCh chan struct{}) {
-	// Ожидание сигнала завершения (например, Ctrl+C)
 	s := make(chan struct{})
 	closeSignal := make(chan struct{})
 	go func() {
@@ -58,7 +51,6 @@ func waitForSignal(signalCh chan struct{}) {
 }
 
 func handleSignal() {
-	// Обработка сигнала завершения (например, Ctrl+C)
 	c := make(chan os.Signal, 1)
 	signal.Notify(c, os.Interrupt, syscall.SIGTERM)
 	<-c

@@ -3,7 +3,6 @@ package utils
 import (
 	"encoding/json"
 	"fmt"
-	"log"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -27,26 +26,6 @@ func ParseTarantoolConfig(fileName string) (*models.TarantoolCfg, error) {
 		return nil, fmt.Errorf("can't unmarshal config, err: %w", err)
 	}
 	return &cfg, nil
-}
-
-func ParseConfig(configFileName string) (*models.Config, error) {
-	relativePath, err := findFile(configFileName)
-	if err != nil {
-		log.Panic(err)
-	}
-
-	data, err := os.ReadFile(relativePath)
-	if err != nil {
-		return nil, err
-	}
-
-	var config models.Config
-	err = json.Unmarshal(data, &config)
-	if err != nil {
-		return nil, err
-	}
-
-	return &config, nil
 }
 
 func ParseGinConfig(configFileName string) (*models.GinConfig, error) {
