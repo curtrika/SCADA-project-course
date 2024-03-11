@@ -86,10 +86,10 @@ function createNewSpace(url_server, machine_name, process_name)
         for j, val in pairs(mapping[i]) do
             if tostring(val) == "integer" or tostring(val) == "number" then
                 table.insert(fields, {
-                     name = tostring(j), type = tostring(val), is_nullable = true
+                    name = tostring(j), type = tostring(val), is_nullable = true
                 })
                 table.insert(fields, {
-                    name = (tostring(j).."_oracle"), type = tostring(val), is_nullable = true
+                    name = (tostring(j) .. "_oracle"), type = tostring(val), is_nullable = true
                 })
             else
                 table.insert(fields, {
@@ -107,7 +107,7 @@ end
 
 function createFunctionsForSpace(space_name, process_name)
     _G[space_name .. '_import_data'] = function(data)
-        local insert_data = {box.NULL}
+        local insert_data = { box.NULL }
         local process = box.space.processes:get { process_name }
         local nodes_names = process.nodes_names
         local fields = { 'dt', 'dt_unix' }
@@ -141,16 +141,19 @@ function createFunctionsForSpace(space_name, process_name)
                 end
             end
         end
-        log.info(#speed_sum)
         local current_value = {}
-        if #speed_sum == 0 then
+        if speed_sum[fields[1]] == nil then
             for _, field in ipairs(true_fields) do
                 current_value[field] = false
             end
         else
             for key, val in ipairs(speed_sum) do
-                local average_speed = val / count[key]
-                current_value[key] = data[key] + average_speed
+                if count[key] == 0 then
+                    current_value[key] = data[key]
+                else
+                    local average_speed = val / count[key]
+                    current_value[key] = data[key] + average_speed
+                end
             end
         end
         log.info(current_value)
