@@ -138,12 +138,19 @@ function createFunctionsForSpace(space_name, process_name)
             current_value[key] = data[key] + average_speed
         end
         for _, field in ipairs(fields) do
-            table.insert(insert_data, data[field])
+            if current_value[field] ~= nil then
+                table.insert(insert_data, data[field])
+                table.insert(insert_data, current_value[field])
+            else
+                table.insert(insert_data, data[field])
+            end
         end
         box.space[space_name]:insert(insert_data)
     end
 end
---- @param request {date: string} server:route({ path = 'api/' .. "get_data_by_date_from" .. space_name, method = 'GET' }, function(request)
+--- @param request {date: string}
+
+server:route({ path = 'api/' .. "get_data_by_date_from" .. space_name, method = 'GET' }, function(request)
     local req = request:json()
     local unix = utils.toUnix(req.date)
     local finalTable = box.space[space_name].index.dt_unix_idx:select({ unix }, { iterator = 'GE' })
@@ -152,11 +159,10 @@ end
     end
     return utils.responseRaw(nil)
 end)
-end
 
 function deleteSpace(url_server, machine_name, process_name)
-local space_name = 'space_' .. url_server .. '_' .. machine_name .. '_' .. process_name
-box.space[space_name]:drop()
+    local space_name = 'space_' .. url_server .. '_' .. machine_name .. '_' .. process_name
+    box.space[space_name]:drop()
 end
 
 return ValueBaseSpace
