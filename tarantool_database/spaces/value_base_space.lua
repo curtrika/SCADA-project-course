@@ -23,7 +23,7 @@ function ValueBaseSpace.AddSpace(request)
     local url_server = tostring(req.url_server)
     local machine_name = tostring(req.machine_name)
     local process_name = tostring(req.process_name)
-    if box.space.value_base_space:get{url_server, machine_name, process_name} ~=nil then
+    if box.space.value_base_space:get { url_server, machine_name, process_name } ~= nil then
         return utils.responseError("Duplicate space", 402)
     end
     createNewSpace(url_server, machine_name, process_name)
@@ -61,7 +61,7 @@ function createIndexAndSeq(url_server, machine_name, process_name)
     box.space[space_name]:create_index('dt_unix_idx', {
         type = 'tree',
         parts = { 'dt_unix' },
-        unique = false,
+        unique = true,
         if_not_exists = true
     })
 end
@@ -71,10 +71,11 @@ function createNewSpace(url_server, machine_name, process_name)
     local space_name = 'space_' .. url_server .. '_' .. machine_name .. '_' .. process_name
     local process = box.space.processes:get { process_name }
     local nodes_types = process.nodes_names
+    local nodes_names = process.browse_name_sub_node
     local mapping = {}
     log.info(url_server)
-    for j, val in pairs(nodes_types) do
-        table.insert(mapping, { [j] = val })
+    for j, val in pairs(nodes_names) do
+        table.insert(mapping, { [val] = nodes_types[val] })
     end
     local fields = {
         { name = 'log_id', type = 'integer', is_nullable = false },
@@ -83,9 +84,18 @@ function createNewSpace(url_server, machine_name, process_name)
     }
     for i = 1, #mapping do
         for j, val in pairs(mapping[i]) do
-            table.insert(fields, {
-                name = tostring(j), type = tostring(val), is_nullable = true
-            })
+            if tostring(val) == "integer" or tostring(val) == "number" then
+                table.insert(fields, {
+                    name = tostring(j), type = tostring(val), is_nullable = true
+                })
+                table.insert(fields, {
+                    name = (tostring(j) .. "_oracle"), type = tostring(val), is_nullable = true
+                })
+            else
+                table.insert(fields, {
+                    name = tostring(j), type = tostring(val), is_nullable = true
+                })
+            end
         end
     end
     log.info("space prepera complited]")
@@ -97,25 +107,78 @@ end
 
 function createFunctionsForSpace(space_name, process_name)
     _G[space_name .. '_import_data'] = function(data)
-        local insert_data = {}
+        local old_record = box.space[space_name].index.dt_unix_idx:get({data.dt_unix})
+        if old_record ~= nil then
+            return
+        end
+        local insert_data = { box.NULL }
         local process = box.space.processes:get { process_name }
         local nodes_names = process.nodes_names
-        local fields = {'dt', 'dt_unix'}
-        log.info(data)
+        local fields = { 'dt', 'dt_unix' }
         for val, _ in pairs(nodes_names) do
             table.insert(fields, val)
         end
-        log.info(fields)
-        table.insert(insert_data, box.NULL)
+        -- Поиск двух ближайших значений в базе данных по времени для расчета скользящей прямой
+        local current_dt_unix = data['dt_unix']
+        local prev_records = box.space[space_name].index.dt_unix_idx:select({ current_dt_unix }, { iterator = 'LE', limit = 30 })
+
+        local speed_sum = {}
+        local count = {}
+        local true_fields = {}
+        for key, val in pairs(nodes_names) do
+            if val == "integer" or val == "number" then
+                table.insert(true_fields, key)
+            end
+        end
+        log.info(true_fields)
+        for _, record in ipairs(prev_records) do
+            if #record ~= 0 then
+                for _, field in ipairs(true_fields) do
+                    if speed_sum[field] == nil then
+                        speed_sum[field] = 0
+                    end
+                    if count[field] == nil then
+                        count[field] = 0
+                    end
+                    speed_sum[field] = speed_sum[field] + (data[field] - record[field]) / (current_dt_unix - record.dt_unix)
+                    count[field] = count[field] + 1
+                end
+            end
+        end
+        local current_value = {}
+        if speed_sum[true_fields[1]] == nil then
+            for _, field in ipairs(true_fields) do
+                current_value[field] = false
+            end
+        else
+            for key, val in pairs(speed_sum) do
+                if count[key] == 0 then
+                    current_value[key] = data[key]
+                else
+                    local average_speed = val / count[key]
+                    current_value[key] = data[key] + average_speed
+                end
+            end
+        end
+        log.info(current_value)
         for _, field in ipairs(fields) do
-            table.insert(insert_data, data[field])
+            if current_value[field] == false or current_value[field] ~= nil then
+                table.insert(insert_data, data[field])
+                if current_value[field] == false then
+                    table.insert(insert_data, box.NULL)
+                else
+                    table.insert(insert_data, current_value[field])
+                end
+            else
+                table.insert(insert_data, data[field])
+            end
         end
         log.info(insert_data)
         box.space[space_name]:insert(insert_data)
-        log.info(utils.toRFC3339(os.time()))
     end
     --- @param request {date: string}
-    server:route({ path = 'api/'.. "get_data_by_date_from_" ..space_name, method = 'GET' }, function(request)
+
+    server:route({ path = 'api/' .. "get_data_by_date_from" .. space_name, method = 'GET' }, function(request)
         local req = request:json()
         local unix = utils.toUnix(req.date)
         local finalTable = box.space[space_name].index.dt_unix_idx:select({ unix }, { iterator = 'GE' })
