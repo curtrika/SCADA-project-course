@@ -91,7 +91,7 @@ function createNewSpace(url_server, machine_name, process_name)
                 table.insert(fields, {
                     name = (tostring(j) .. "_oracle"), type = tostring(val), is_nullable = true
                 })
-            log.info(fields)
+                log.info(fields)
             else
                 table.insert(fields, {
                     name = tostring(j), type = tostring(val), is_nullable = true
@@ -108,7 +108,7 @@ end
 
 function createFunctionsForSpace(space_name, process_name)
     _G[space_name .. '_import_data'] = function(data)
-        local old_record = box.space[space_name].index.dt_unix_idx:get({data.dt_unix})
+        local old_record = box.space[space_name].index.dt_unix_idx:get({ data.dt_unix })
         if old_record ~= nil then
             return
         end
@@ -132,8 +132,8 @@ function createFunctionsForSpace(space_name, process_name)
             end
         end
         log.info(true_fields)
-        for _, record in ipairs(prev_records) do
-            if #record ~= 0 then
+        if #prev_records == 0 then
+            for _, record in ipairs(prev_records) do
                 for _, field in ipairs(true_fields) do
                     if speed_sum[field] == nil then
                         speed_sum[field] = 0
@@ -147,6 +147,7 @@ function createFunctionsForSpace(space_name, process_name)
             end
         end
         local current_value = {}
+        log.info(speed_sum)
         if speed_sum[true_fields[1]] == nil then
             for _, field in ipairs(true_fields) do
                 current_value[field] = false
