@@ -3,10 +3,13 @@ package OPC
 import (
 	"context"
 	"errors"
+	"fmt"
 	"github.com/AlexandrLevkovets/opcua"
 	"github.com/AlexandrLevkovets/opcua/id"
 	"github.com/AlexandrLevkovets/opcua/ua"
-	"log"
+	"github.com/sirupsen/logrus"
+	"reflect"
+	"sync"
 	"web_publisher/internal/models"
 	"web_publisher/internal/utils"
 )
@@ -14,7 +17,7 @@ import (
 func cancelSubscribe(ctx context.Context, sub *opcua.Subscription) error {
 	err := sub.Cancel(ctx)
 	if err != nil {
-		return err
+		return fmt.Errorf("can't close subscribe, err: %w", err)
 	}
 	return nil
 }
@@ -23,10 +26,36 @@ func CloseSubscriptions(ctx context.Context, subArr []*opcua.Subscription) {
 	for _, subscription := range subArr {
 		err := cancelSubscribe(ctx, subscription)
 		if err != nil {
-			//TODO handle
-			log.Panic(err)
+			logrus.Warnf("can't cancel subscription %v, err: %v", subscription, err)
+			return
 		}
 	}
+}
+
+func SubscribeToNodes(ctx context.Context, endPoint string, client *opcua.Client, NeedSubNodeDisplayNameMap map[string]reflect.Type, nodes []models.NodeDef) (<-chan *opcua.PublishNotificationData, []*opcua.Subscription, map[uint32]string, error) {
+	var notifyChArray []<-chan *opcua.PublishNotificationData
+	var subscriptionArray []*opcua.Subscription
+	var subMap = make(map[uint32]string)
+	// KeysToSlice необходим, чтобы получить слайс тех нод, на которые мы подписываемся
+	// из структуры, полученной из тарантула
+	keys := utils.KeysToSlice(NeedSubNodeDisplayNameMap)
+	var mu sync.Mutex
+	mu.Lock()
+	for _, value := range nodes {
+		if utils.Contains(keys, value.BrowseName) {
+			subscription, notifyCh, err := subscribeOnChangesOfNode(ctx, client, value.NodeID, false)
+			if err != nil {
+				logrus.Warnf("got error while subscribing to nodes")
+				return nil, nil, nil, err
+			}
+			notifyChArray = append(notifyChArray, notifyCh)
+			subscriptionArray = append(subscriptionArray, subscription)
+			subMap[subscription.SubscriptionID] = value.BrowseName
+		}
+	}
+	mu.Unlock()
+	notifyCh := utils.MergeWait(notifyChArray...)
+	return notifyCh, subscriptionArray, subMap, nil
 }
 
 func subscribeOnChangesOfNode(ctx context.Context, c *opcua.Client, nodeID *ua.NodeID, event bool) (*opcua.Subscription, <-chan *opcua.PublishNotificationData, error) {
@@ -36,15 +65,13 @@ func subscribeOnChangesOfNode(ctx context.Context, c *opcua.Client, nodeID *ua.N
 		Interval: opcua.DefaultSubscriptionInterval,
 	}, notifyCh)
 	if err != nil {
-		//TODO handle
-		log.Fatal(err)
+		return nil, nil, fmt.Errorf("can't subscribe on changes of node %v, err: %w", nodeID, err)
 	}
-	log.Printf("Created subscription with parseNodeID %v", sub.SubscriptionID)
 	var parseNodeIds []*ua.NodeID
 	parseNodeID, err := ua.ParseNodeID(nodeID.String())
 	if err != nil {
-		//TODO handle
-		log.Fatal(err)
+		logrus.Warnf("can't parse node ID, err: %v", err)
+		return nil, nil, fmt.Errorf("can't parse node ID, err: %v", err)
 	}
 	parseNodeIds = append(parseNodeIds, parseNodeID)
 
@@ -62,34 +89,9 @@ func subscribeOnChangesOfNode(ctx context.Context, c *opcua.Client, nodeID *ua.N
 	}
 	res, err := sub.Monitor(ctx, ua.TimestampsToReturnBoth, miCreateRequests...)
 	if err != nil || !errors.Is(res.Results[0].StatusCode, ua.StatusOK) {
-		//TODO handle
-		log.Fatal(err)
+		return nil, nil, fmt.Errorf("unknown statuscode, err: %w", err)
 	}
-	//if err != nil || res.Results[0].StatusCode != ua.StatusOK {
-	//	log.Fatal(err)
-	//}
-
 	return sub, notifyCh, nil
-}
-
-func SubscribeToNodes(ctx context.Context, client *opcua.Client, cfg models.Config, nodes []models.NodeDef) (<-chan *opcua.PublishNotificationData, []*opcua.Subscription, map[uint32]*ua.NodeID, error) {
-	var notifyChArray []<-chan *opcua.PublishNotificationData
-	var subscriptionArray []*opcua.Subscription
-	var subMap = make(map[uint32]*ua.NodeID)
-
-	for _, value := range nodes {
-		if utils.Contains(cfg.NeedSubNodeDisplayName, value.BrowseName) {
-			subscription, notifyCh, err := subscribeOnChangesOfNode(ctx, client, value.NodeID, false)
-			if err != nil {
-				return nil, nil, nil, err
-			}
-			notifyChArray = append(notifyChArray, notifyCh)
-			subscriptionArray = append(subscriptionArray, subscription)
-			subMap[subscription.SubscriptionID] = value.NodeID
-		}
-	}
-	notifyCh := utils.MergeWait(notifyChArray...)
-	return notifyCh, subscriptionArray, subMap, nil
 }
 
 func valueRequest(nodeID *ua.NodeID) *ua.MonitoredItemCreateRequest {

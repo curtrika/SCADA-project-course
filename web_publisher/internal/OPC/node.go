@@ -2,6 +2,7 @@ package OPC
 
 import (
 	"context"
+	"fmt"
 	"github.com/AlexandrLevkovets/opcua"
 	"github.com/AlexandrLevkovets/opcua/errors"
 	"github.com/AlexandrLevkovets/opcua/id"
@@ -10,10 +11,10 @@ import (
 	"web_publisher/internal/models"
 )
 
-func GetMainNodeID(client *opcua.Client, cfg models.Config) (*ua.NodeID, error) {
-	nodeID, err := GetAllFoldersFromServer(client, cfg.NeedNodeDisplayName)
+func GetMainNodeID(client *opcua.Client, cfg models.MachineConfig) (*ua.NodeID, error) {
+	nodeID, err := GetAllFoldersFromServer(client, cfg.BrowseNameMainNode)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("can't get all nodes from server, err: %w", err)
 	}
 	return nodeID.NodeID, nil
 }
@@ -22,12 +23,12 @@ func BrowseAllNodesFromHandler(client *opcua.Client, nodeID *ua.NodeID) ([]model
 	ctx := context.Background()
 	parseNodeID, err := ua.ParseNodeID(nodeID.String())
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("can't parse node id, err: %w", err)
 	}
 
 	nodeList, err := browse(ctx, client.Node(parseNodeID), "", 0)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("error while browsing main node, err: %w", err)
 	}
 
 	return nodeList, nil
@@ -114,7 +115,6 @@ func browse(ctx context.Context, n *opcua.Node, path string, level int) ([]model
 	}
 
 	def.Path = strings.Join([]string{path, def.BrowseName}, ".")
-	//def.Path = join(path, def.BrowseName)
 
 	var nodes []models.NodeDef
 	if def.NodeClass == ua.NodeClassVariable {
@@ -124,12 +124,12 @@ func browse(ctx context.Context, n *opcua.Node, path string, level int) ([]model
 	browseChildren := func(refType uint32) error {
 		refs, err := n.ReferencedNodes(ctx, refType, ua.BrowseDirectionForward, ua.NodeClassAll, true)
 		if err != nil {
-			return errors.Errorf("References: %d: %s", refType, err)
+			return fmt.Errorf("references: %v: %s", refType, err)
 		}
 		for _, rn := range refs {
 			children, err := browse(ctx, rn, def.Path, level+1)
 			if err != nil {
-				return errors.Errorf("browse children: %s", err)
+				return fmt.Errorf("error while browsing children nodes: %w", err)
 			}
 			nodes = append(nodes, children...)
 		}

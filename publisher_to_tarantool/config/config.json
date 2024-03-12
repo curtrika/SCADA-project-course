@@ -1,9 +1,9 @@
 {
-  "Endpoint": "localhost:4840",
+  "Endpoint": "localhost:49875",
   "Policy":   "None",
   "Mode":     "None",
   "CertFile": "",
   "KeyFile":  "",
-  "NeedNodeDisplayName": "DeviceSet",
-  "NeedSubNodeDisplayName": ["ABOABA"]
+  "NeedNodeDisplayName": "Для симуляции",
+  "NeedSubNodeDisplayName": ["vrLevelA", "vrLevelB"]
 }

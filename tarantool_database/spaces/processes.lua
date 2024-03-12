@@ -145,7 +145,7 @@ function Processes.AddProcess(request)
     return utils.responseRaw(nil)
 end
 
---- @param request {process_name: string, browse_name_main_node: string, browse_name_sub_node: string, nodes_names: string, value_up_warning: string, value_down_warning: string, value_up_accident: string, value_down_accident: string}
+--- @param request {process_name: string, browse_name_main_node: string, browse_name_sub_node: string, nodes_names: table, value_up_warning: table, value_down_warning: table, value_up_accident: table, value_down_accident: table}
 function Processes.ChangeProcess(request)
     local req = request:json()
     local process_name = req.process_name
@@ -163,7 +163,7 @@ function Processes.ChangeProcess(request)
     if old_record == nil then
         return utils.responseError("not exist process_name", 402)
     end
-    if box.space.server_space.index.process_name_idx:get(process_name) then
+    if #box.space.server_space.index.process_name_idx:select(process_name)~=0 then
         return utils.responseError("Exist configs with this process name. Delete them firstly", 402)
     end
     if browse_name_main_node == nil then
@@ -214,7 +214,7 @@ function Processes.DeleteProcess(request)
     if process_name == nil then
         return utils.responseError("process_name is required", 402)
     end
-    if box.space.server_space.index.process_name_idx:get { process_name } ~= nil then
+    if #box.space.server_space.index.process_name_idx:select { process_name } ~= 0 then
         return utils.responseError("process_name is in use, first delete all configs with this process_name", 402)
     end
     box.begin()

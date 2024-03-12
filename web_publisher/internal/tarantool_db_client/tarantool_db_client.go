@@ -6,42 +6,53 @@ import (
 	"sync"
 	"time"
 	"web_publisher/internal/models"
+	"web_publisher/internal/utils"
 
 	"github.com/sirupsen/logrus"
 	"github.com/tarantool/go-tarantool"
 )
 
-func GetTarantoolDBClientByKey(ctx context.Context, cfg models.TarantoolCfg) TarantoolDBClient {
-	var connConfig models.TarantoolCfg
-	connConfig = cfg
+func GetTarantoolDBClientByKey(fileName string) func(ctx context.Context, isLeader bool) TarantoolDBClient {
+	return func(ctx context.Context, isLeader bool) TarantoolDBClient {
+		cfg, err := utils.ParseTarantoolConfig(fileName)
+		if err != nil {
+			logrus.Panicf("can't parse tarantool config (db), err: %v", err)
+			return nil
+		}
+		var connConfig models.TarantoolCfg
+		connConfig = *cfg
+		if isLeader {
+			connConfig.IsLeaderOnly = &isLeader
+		}
 
-	if connConfig.IsLeaderOnly == nil {
-		logrus.Panic("field IsLeaderOnly has to be setup")
-		return nil
-	}
-	if len(connConfig.Configs) == 0 {
-		logrus.Panic("field Configs has to be setup")
-		return nil
-	}
+		if connConfig.IsLeaderOnly == nil {
+			logrus.Panic("field IsLeaderOnly has to be setup")
+			return nil
+		}
+		if len(connConfig.Configs) == 0 {
+			logrus.Panic("field Configs has to be setup")
+			return nil
+		}
 
-	connMap := make(map[models.TarantoolConfig]struct{})
-	for idx := range connConfig.Configs {
-		connMap[connConfig.Configs[idx]] = struct{}{}
-	}
+		connMap := make(map[models.TarantoolConfig]struct{})
+		for idx := range connConfig.Configs {
+			connMap[connConfig.Configs[idx]] = struct{}{}
+		}
 
-	wrapper := &tarantoolWrap{
-		ctx:          ctx,
-		mu:           &sync.RWMutex{},
-		isLeaderOnly: *connConfig.IsLeaderOnly,
-		configs:      connMap,
-		resty:        resty.New().SetTimeout(time.Second),
-		muConnecting: &sync.Mutex{},
-	}
-	go wrapper.finishWork()
-	connect(wrapper, time.Now())
-	go keepAliveConnect(wrapper)
+		wrapper := &tarantoolWrap{
+			ctx:          ctx,
+			mu:           &sync.RWMutex{},
+			isLeaderOnly: *connConfig.IsLeaderOnly,
+			configs:      connMap,
+			resty:        resty.New().SetTimeout(time.Second),
+			muConnecting: &sync.Mutex{},
+		}
+		go wrapper.finishWork()
+		connect(wrapper, time.Now())
+		go keepAliveConnect(wrapper)
 
-	return wrapper
+		return wrapper
+	}
 }
 
 type TarantoolDBClient interface {

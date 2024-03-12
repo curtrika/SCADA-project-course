@@ -18,11 +18,6 @@ var (
 )
 
 func GetTarantoolHTTPClient(ctx context.Context, cfg models.TarantoolCfg) TarantoolHTTPClient {
-	//type configUp struct {
-	//	IsLeaderOnly *bool
-	//	Configs      []Config
-	//}
-
 	var connConfig models.TarantoolCfg
 	connConfig = cfg
 

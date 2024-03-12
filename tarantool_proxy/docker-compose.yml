@@ -1,0 +1,10 @@
+version: '3'
+
+services:
+  tarantool_proxy:
+    build:
+      context: .
+      dockerfile: ./Dockerfile  # Укажите путь к вашему Dockerfile
+
+    ports:
+      - "60:60"

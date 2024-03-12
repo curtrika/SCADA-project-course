@@ -97,20 +97,25 @@ end
 
 function createFunctionsForSpace(space_name, process_name)
     _G[space_name .. '_import_data'] = function(data)
-        local insert_data = {nil}
+        local insert_data = {}
         local process = box.space.processes:get { process_name }
         local nodes_names = process.nodes_names
         local fields = {'dt', 'dt_unix'}
-        for _, val in pairs(nodes_names) do
+        log.info(data)
+        for val, _ in pairs(nodes_names) do
             table.insert(fields, val)
         end
+        log.info(fields)
+        table.insert(insert_data, box.NULL)
         for _, field in ipairs(fields) do
             table.insert(insert_data, data[field])
         end
+        log.info(insert_data)
         box.space[space_name]:insert(insert_data)
+        log.info(utils.toRFC3339(os.time()))
     end
     --- @param request {date: string}
-    server:route({ path = 'api/'.. "get_data_by_date_from" ..space_name, method = 'GET' }, function(request)
+    server:route({ path = 'api/'.. "get_data_by_date_from_" ..space_name, method = 'GET' }, function(request)
         local req = request:json()
         local unix = utils.toUnix(req.date)
         local finalTable = box.space[space_name].index.dt_unix_idx:select({ unix }, { iterator = 'GE' })

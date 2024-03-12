@@ -24,8 +24,11 @@ func main() {
 			typeOfField = reflect.TypeOf(int64(0))
 		case "string":
 			typeOfField = reflect.TypeOf("")
+		case "number":
+			typeOfField = reflect.TypeOf(float64(0))
+		case "boolean":
+			typeOfField = reflect.TypeOf(false)
 		default:
-			fmt.Println("Unsupported type:", fieldType)
 			continue
 		}
 
@@ -47,5 +50,4 @@ func main() {
 	for i := 0; i < dynamicType.NumField(); i++ {
 		fmt.Printf("Field %s: %v\n", dynamicType.Field(i).Name, dynamicInstance.Field(i).Interface())
 	}
-	fmt.Println(dynamicInstance.FieldByName("Govno_2"))
 }
