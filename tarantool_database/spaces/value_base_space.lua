@@ -67,13 +67,11 @@ function createIndexAndSeq(url_server, machine_name, process_name)
 end
 
 function createNewSpace(url_server, machine_name, process_name)
-    log.info("space creation")
     local space_name = 'space_' .. url_server .. '_' .. machine_name .. '_' .. process_name
     local process = box.space.processes:get { process_name }
     local nodes_types = process.nodes_names
     local nodes_names = process.browse_name_sub_node
     local mapping = {}
-    log.info(url_server)
     for j, val in pairs(nodes_names) do
         table.insert(mapping, { [val] = nodes_types[val] })
     end
@@ -91,7 +89,6 @@ function createNewSpace(url_server, machine_name, process_name)
                 table.insert(fields, {
                     name = (tostring(j) .. "_oracle"), type = tostring(val), is_nullable = true
                 })
-                log.info(fields)
             else
                 table.insert(fields, {
                     name = tostring(j), type = tostring(val), is_nullable = true
@@ -99,9 +96,7 @@ function createNewSpace(url_server, machine_name, process_name)
             end
         end
     end
-    log.info("space prepera complited]")
     local new_space = box.schema.create_space(space_name, { engine = 'vinyl', format = fields, if_not_exists = true, field_count = #fields, is_sync = true })
-    log.info("space creation complited]")
 
     createFunctionsForSpace(space_name, process_name)
 end
@@ -131,7 +126,8 @@ function createFunctionsForSpace(space_name, process_name)
                 table.insert(true_fields, key)
             end
         end
-        log.info(true_fields)
+        log.info(prev_records)
+        log.info(#prev_records)
         if #prev_records == 0 then
             for _, record in ipairs(prev_records) do
                 for _, field in ipairs(true_fields) do
