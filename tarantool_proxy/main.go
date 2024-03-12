@@ -8,7 +8,7 @@ import (
 )
 
 func main() {
-	ginCfg, err := utils.ParseGinConfig("gin_config.json")
+	ginCfg, err := utils.ParseGinConfig("gin_config_prox.json")
 	if err != nil {
 		logrus.Warn("can't parse config, exiting..")
 		return
