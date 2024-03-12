@@ -179,6 +179,7 @@ func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua
 						if err != nil {
 							logrus.Warnf("[%v]error with pavuk, err :%v", functionName+"_import_data", err)
 						}
+						dataMap = make(map[string]interface{})
 						subIdMap = make(map[uint32]interface{})
 						timeForOutUnix = unixTime
 					}
