@@ -130,15 +130,16 @@ function createFunctionsForSpace(space_name, process_name)
         if #prev_records ~= 0 then
             for _, record in pairs(prev_records) do
                 for _, field in pairs(true_fields) do
-                    log.info(field)
                     if speed_sum[field] == nil then
                         speed_sum[field] = 0
                     end
                     if count[field] == nil then
                         count[field] = 0
                     end
+                    log.info('INTERESTING!!!!!!!')
+                    log.info(field)
+                    log.info(record[field])
                     log.info(speed_sum[field])
-                    log.info(speed_sum)
                     speed_sum[field] = 0.5 * record[field] + (1 - 0.5) * speed_sum[field]
                     count[field] = count[field] + 1
                 end
