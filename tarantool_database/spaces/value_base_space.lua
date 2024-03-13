@@ -72,11 +72,15 @@ function createNewSpace(url_server, machine_name, process_name)
     local nodes_types = process[1].nodes_names
     local nodes_names = process[1].browse_name_sub_node
     local mapping = {}
+    local keys = {}
     log.info(nodes_names)
-    for val in pairs(nodes_names) do
+    for key in pairs(nodes_names) do
+        table.insert(keys, key)
+    end
+    table.sort(keys)
+    for val in pairs(keys) do
         table.insert(mapping, { [val] = nodes_types[val] })
     end
-    table.sort(mapping)
     log.info(mapping)
     local fields = {
         { name = 'log_id', type = 'integer', is_nullable = false },
