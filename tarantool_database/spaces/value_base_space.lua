@@ -104,7 +104,9 @@ function createNewSpace(url_server, machine_name, process_name)
             end
         end
     end
+    log.info('start create')
     local new_space = box.schema.create_space(space_name, { engine = 'vinyl', format = fields, if_not_exists = true, field_count = #fields, is_sync = true })
+    log.info(new_space)
 
     createFunctionsForSpace(space_name, process_name)
 end
