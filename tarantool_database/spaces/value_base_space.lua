@@ -73,25 +73,23 @@ function createNewSpace(url_server, machine_name, process_name)
     local nodes_names = process[1].browse_name_sub_node
     local mapping = {}
     local keys = {}
-    log.info(nodes_names)
     for _, key in pairs(nodes_names) do
         table.insert(keys, key)
     end
-    log.info(keys)
-    table.sort(keys)
-    log.info(keys)
     for _, val in pairs(keys) do
-        log.info(val)
         table.insert(mapping, { [val] = nodes_types[val] })
     end
-    log.info(mapping)
     local fields = {
         { name = 'log_id', type = 'integer', is_nullable = false },
         { name = 'dt', type = 'string', is_nullable = false },
         { name = 'dt_unix', type = 'integer', is_nullable = false }
     }
+    log.info(mapping)
+    log.info(#mapping)
     for i = 1, #mapping do
+        log.info(i)
         for j, val in pairs(mapping[i]) do
+            log.info(val)
             if tostring(val) == "integer" or tostring(val) == "number" then
                 table.insert(fields, {
                     name = tostring(j), type = tostring(val), is_nullable = true
