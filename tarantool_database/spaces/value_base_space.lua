@@ -153,12 +153,10 @@ function createFunctionsForSpace(space_name, process_name)
                     current_value[key] = data[key]
                 else
                     local average_speed = val / count[key]
-                    current_value[key] = data[key] + average_speed
+                    current_value[key] = average_speed
                 end
             end
         end
-        log.info(current_value)
-        log.info(fields)
         for _, field in ipairs(fields) do
             if current_value[field] == false or current_value[field] ~= nil then
                 table.insert(insert_data, data[field])
