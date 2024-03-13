@@ -137,6 +137,20 @@ func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua
 	subIdMap := make(map[uint32]bool)
 	timeForOut := time.Now()
 	timeForOutUnix := timeForOut.Unix()
+	currCfg := pm.CurrentConfigs[endpoint]
+	functionName := "space_" + utils.RemoveColonAndDot(currCfg.ServerURL) + "_" + currCfg.MachineName + "_" + currCfg.ProcessName
+	_, _, err := pm.tarantoolApi.Call("/api/spaces/create_space", struct {
+		ServerURL   string `json:"url_server"`
+		MachineName string `json:"machine_name"`
+		ProcessName string `json:"process_name"`
+	}{
+		ServerURL:   utils.RemoveColonAndDot(currCfg.ServerURL),
+		MachineName: currCfg.MachineName,
+		ProcessName: currCfg.ProcessName,
+	})
+	//if err != nil {
+	//	logrus.Warnf("unable to make request to tarantool, err: %v", err)
+	//}
 	for {
 		select {
 		case res := <-notifyCh:
@@ -150,21 +164,7 @@ func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua
 					data := item.Value.Value.Value()
 					//log.Printf("[%v]Got item to monitor with sub node name %v = %v", endpoint, subMap[res.SubscriptionID], data)
 					dataMap[subMap[res.SubscriptionID]] = data
-					currCfg := pm.CurrentConfigs[endpoint]
-					functionName := "space_" + utils.RemoveColonAndDot(currCfg.ServerURL) + "_" + currCfg.MachineName + "_" + currCfg.ProcessName
-					//TODO handle status codes
-					_, _, err := pm.tarantoolApi.Call("/api/spaces/create_space", struct {
-						ServerURL   string `json:"url_server"`
-						MachineName string `json:"machine_name"`
-						ProcessName string `json:"process_name"`
-					}{
-						ServerURL:   utils.RemoveColonAndDot(currCfg.ServerURL),
-						MachineName: currCfg.MachineName,
-						ProcessName: currCfg.ProcessName,
-					})
-					//if err != nil {
-					//	logrus.Warnf("unable to make request to tarantool, err: %v", err)
-					//}
+					logrus.Warnf("datamap: %v", dataMap)
 					requestStruct := dynamicStruct(dataMap)
 
 					currentTime := time.Now()
@@ -211,6 +211,8 @@ func dynamicStruct(dataMap map[string]interface{}) interface{} {
 			fieldType = reflect.TypeOf("")
 		case float32:
 			fieldType = reflect.TypeOf(float32(0))
+		case int64:
+			fieldType = reflect.TypeOf(0)
 		default:
 			fmt.Printf("Unsupported type for key %s: %T\n", key, v)
 			continue
@@ -238,6 +240,8 @@ func dynamicStruct(dataMap map[string]interface{}) interface{} {
 			field.SetString(v)
 		case float32:
 			field.SetFloat(float64(v))
+		case int64:
+			field.SetInt(int64(v))
 		default:
 			fmt.Printf("Unsupported type for key %s: %T\n", key, v)
 		}
