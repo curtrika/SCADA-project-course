@@ -147,9 +147,9 @@ func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua
 		MachineName: currCfg.MachineName,
 		ProcessName: currCfg.ProcessName,
 	})
-	//if err != nil {
-	//	logrus.Warnf("unable to make request to tarantool, err: %v", err)
-	//}
+	if err != nil {
+		logrus.Warnf("unable to make request to tarantool, err: %v", err)
+	}
 	for {
 		select {
 		case res := <-notifyCh:
@@ -161,7 +161,6 @@ func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua
 			case *ua.DataChangeNotification:
 				for _, item := range x.MonitoredItems {
 					data := item.Value.Value.Value()
-					//log.Printf("[%v]Got item to monitor with sub node name %v = %v", endpoint, subMap[res.SubscriptionID], data)
 					dataMap[subMap[res.SubscriptionID]] = data
 					requestStruct := dynamicStruct(dataMap)
 
