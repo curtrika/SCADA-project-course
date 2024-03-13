@@ -69,24 +69,21 @@ end
 function createNewSpace(url_server, machine_name, process_name)
     local space_name = 'space_' .. url_server .. '_' .. machine_name .. '_' .. process_name
     local process = box.space.processes:select({ process_name })
-    log.info(process)
     local nodes_types = process[1].nodes_names
     local nodes_names = process[1].browse_name_sub_node
-    log.info(nodes_types)
-    log.info(nodes_names)
     local mapping = {}
-    for j, val in pairs(nodes_names) do
-        log.info(pairs(nodes_names))
-        log.info(val)
+    log.info(nodes_names)
+    for val in pairs(nodes_names) do
         table.insert(mapping, { [val] = nodes_types[val] })
     end
+    table.sort(mapping)
+    log.info(mapping)
     local fields = {
         { name = 'log_id', type = 'integer', is_nullable = false },
         { name = 'dt', type = 'string', is_nullable = false },
         { name = 'dt_unix', type = 'integer', is_nullable = false }
     }
     for i = 1, #mapping do
-        log.info(mapping)
         for j, val in pairs(mapping[i]) do
             if tostring(val) == "integer" or tostring(val) == "number" then
                 table.insert(fields, {
@@ -120,6 +117,7 @@ function createFunctionsForSpace(space_name, process_name)
         for val, _ in pairs(nodes_names) do
             table.insert(fields, val)
         end
+        table.sort(fields)
         -- Поиск двух ближайших значений в базе данных по времени для расчета скользящей прямой
         local current_dt_unix = data['dt_unix']
         local prev_records = box.space[space_name].index.dt_unix_idx:select({ current_dt_unix }, { iterator = 'LE', limit = 60 })
