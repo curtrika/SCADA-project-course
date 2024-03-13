@@ -84,12 +84,8 @@ function createNewSpace(url_server, machine_name, process_name)
         { name = 'dt', type = 'string', is_nullable = false },
         { name = 'dt_unix', type = 'integer', is_nullable = false }
     }
-    log.info(mapping)
-    log.info(#mapping)
     for i = 1, #mapping do
-        log.info(i)
         for j, val in pairs(mapping[i]) do
-            log.info(val)
             if tostring(val) == "integer" or tostring(val) == "number" then
                 table.insert(fields, {
                     name = tostring(j), type = tostring(val), is_nullable = true
@@ -104,9 +100,9 @@ function createNewSpace(url_server, machine_name, process_name)
             end
         end
     end
-    log.info('start create')
+    box.begin()
     local new_space = box.schema.create_space(space_name, { engine = 'vinyl', format = fields, if_not_exists = true, field_count = #fields, is_sync = true })
-    log.info(new_space)
+    box.commit()
 
     --createFunctionsForSpace(space_name, process_name)
 end
