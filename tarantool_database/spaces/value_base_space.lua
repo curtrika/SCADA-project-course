@@ -126,26 +126,21 @@ function createFunctionsForSpace(space_name, process_name)
                 table.insert(true_fields, key)
             end
         end
-        log.info(#prev_records)
         if #prev_records ~= 0 then
-            log.info('first_in')
             for _, record in pairs(prev_records) do
-                log.info(record)
                 for _, field in pairs(true_fields) do
-                    log.info(field)
                     if speed_sum[field] == nil then
                         speed_sum[field] = 0
                     end
                     if count[field] == nil then
                         count[field] = 0
                     end
-                    speed_sum[field] = speed_sum[field] + (data[field] - record[field]) / (current_dt_unix - record.dt_unix)
+                    speed_sum[field] = speed_sum[field] + (data[field] - record[field])
                     count[field] = count[field] + 1
                 end
             end
         end
         local current_value = {}
-        log.info(speed_sum)
         if speed_sum[true_fields[1]] == nil then
             for _, field in ipairs(true_fields) do
                 current_value[field] = false
