@@ -1,6 +1,7 @@
 local utils = require('utils.utils')
 local ValueBaseSpace = {}
 log = require("log")
+json = require("json")
 
 function ValueBaseSpace.new()
     local value_base_space = box.schema.create_space('value_base_space', { engine = 'vinyl', format = {
@@ -67,15 +68,16 @@ function createIndexAndSeq(url_server, machine_name, process_name)
 end
 
 function createNewSpace(url_server, machine_name, process_name)
+    local process_space = require("spaces.processes")
     local space_name = 'space_' .. url_server .. '_' .. machine_name .. '_' .. process_name
-    local process = box.space.processes:get { process_name }
+    local process_decode = process_space.GetProcess(json:encode(process_name))
+    local process = json:decode(process_decode)
+    log.info(process)
     local nodes_types = process.nodes_names
     local nodes_names = process.browse_name_sub_node
     local mapping = {}
-    for j, _ in ipairs(nodes_names) do
-        log.info(nodes_names)
-        log.info(nodes_names[j])
-        table.insert(mapping, { [nodes_names[j]] = nodes_types[nodes_names[j]] })
+    for j, val in ipairs(nodes_names) do
+        table.insert(mapping, { [val] = nodes_types[val] })
     end
     local fields = {
         { name = 'log_id', type = 'integer', is_nullable = false },
