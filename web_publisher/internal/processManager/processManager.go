@@ -180,7 +180,6 @@ func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua
 						timeForOutUnix = unixTime
 					}
 					if subIdMap[res.SubscriptionID] == true {
-						logrus.Infof("struct: %v", requestExtendedStruct)
 						_, err = pm.tarantoolLeader.Call(functionName+"_import_data", []interface{}{requestExtendedStruct})
 						if err != nil {
 							logrus.Warnf("[%v]error with pavuk, err :%v", functionName+"_import_data", err)
@@ -274,4 +273,13 @@ func extendDynamicStruct(dynamicStruct interface{}, newFieldName string, newFiel
 
 	newStructValue.FieldByName(strings.Title(newFieldName)).Set(reflect.ValueOf(newFieldValue))
 	return newStructValue.Interface()
+}
+
+func printStructTags(structValue interface{}) {
+	structType := reflect.TypeOf(structValue)
+	for i := 0; i < structType.NumField(); i++ {
+		field := structType.Field(i)
+		msgpackTag := field.Tag.Get("msgpack")
+		fmt.Printf("Field: %s, msgpack tag: %s, type: %v\n", field.Name, msgpackTag, field.Type)
+	}
 }
