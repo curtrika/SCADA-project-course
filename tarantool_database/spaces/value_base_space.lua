@@ -68,9 +68,12 @@ end
 
 function createNewSpace(url_server, machine_name, process_name)
     local space_name = 'space_' .. url_server .. '_' .. machine_name .. '_' .. process_name
-    local process = box.space.processes:select { process_name }
+    local process = box.space.processes:select({ process_name })
+    log.info(process)
     local nodes_types = process[1].nodes_names
     local nodes_names = process[1].browse_name_sub_node
+    log.info(nodes_types)
+    log.info(nodes_names)
     local mapping = {}
     for j, val in ipairs(nodes_names) do
         log.info(nodes_names)
