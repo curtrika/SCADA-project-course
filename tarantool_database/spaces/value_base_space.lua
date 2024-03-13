@@ -136,6 +136,7 @@ function createFunctionsForSpace(space_name, process_name)
                         count[field] = 0
                     end
                     speed_sum[field] = 0.5 * record[field] + (1 - 0.5) * speed_sum[field]
+                    count[field] = 1
                 end
             end
         end
