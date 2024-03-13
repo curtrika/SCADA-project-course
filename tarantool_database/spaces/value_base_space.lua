@@ -74,13 +74,14 @@ function createNewSpace(url_server, machine_name, process_name)
     local mapping = {}
     local keys = {}
     log.info(nodes_names)
-    for key in pairs(nodes_names) do
+    for _, key in pairs(nodes_names) do
         table.insert(keys, key)
     end
     log.info(keys)
     table.sort(keys)
     log.info(keys)
-    for val in pairs(keys) do
+    for _, val in pairs(keys) do
+        log.info(val)
         table.insert(mapping, { [val] = nodes_types[val] })
     end
     log.info(mapping)
