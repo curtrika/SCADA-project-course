@@ -140,6 +140,7 @@ function createFunctionsForSpace(space_name, process_name)
                 end
             end
         end
+        log.info(speed_sum)
         local current_value = {}
         if speed_sum[true_fields[1]] == nil then
             for _, field in ipairs(true_fields) do
