@@ -155,9 +155,9 @@ function createFunctionsForSpace(space_name, process_name)
                 end
             end
         end
-        log.info(current_value)
-        log.info(fields)
         for _, field in ipairs(fields) do
+            log.info(field)
+            log.info(current_value[field])
             if current_value[field] == false or current_value[field] ~= nil then
                 table.insert(insert_data, data[field])
                 if current_value[field] == false then
