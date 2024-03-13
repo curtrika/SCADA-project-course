@@ -161,7 +161,7 @@ function createFunctionsForSpace(space_name, process_name)
                     current_value[key] = data[key]
                 else
                     local average_speed = val / count[key]
-                    current_value[key] = average_speed
+                    current_value[key] = data[key] + average_speed
                 end
             end
         end
