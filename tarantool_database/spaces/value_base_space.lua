@@ -135,8 +135,10 @@ function createFunctionsForSpace(space_name, process_name)
                     if count[field] == nil then
                         count[field] = 0
                     end
-                    speed_sum[field] = speed_sum[field] + (data[field] - record[field])
-                    count[field] = count[field] + 1
+                    local distance = current_dt_unix - record.dt_unix
+                    local weight = 1 / (1 + alpha * distance)
+                    speed_sum[field] = speed_sum[field] + weight * (data[field] - record[field])
+                    count[field] = count[field] + weight
                 end
             end
         end
