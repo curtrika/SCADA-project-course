@@ -127,7 +127,7 @@ function createFunctionsForSpace(space_name, process_name)
             end
         end
         log.info(#prev_records)
-        if #prev_records == 0 then
+        if #prev_records ~= 0 then
             log.info('first_in')
             for _, record in pairs(prev_records) do
                 log.info(record)
