@@ -73,13 +73,11 @@ function createNewSpace(url_server, machine_name, process_name)
     local nodes_names = process[1].browse_name_sub_node
     local mapping = {}
     local keys = {}
-    --for _, key in pairs(nodes_names) do
-    --    table.insert(keys, key)
-    --end
-    --for _, val in pairs(keys) do
-    --    table.insert(mapping, { [val] = nodes_types[val] })
-    --end
-    for _, val in pairs(nodes_names) do
+    for _, key in pairs(nodes_names) do
+        table.insert(keys, key)
+    end
+    table.sort(keys)
+    for _, val in pairs(keys) do
         table.insert(mapping, { [val] = nodes_types[val] })
     end
     local fields = {
@@ -104,13 +102,10 @@ function createNewSpace(url_server, machine_name, process_name)
         end
     end
     box.begin()
-    log.info(space_name)
-    log.info(fields)
-    log.info(#fields)
     box.schema.create_space(space_name, { engine = 'vinyl', format = fields, if_not_exists = true, field_count = #fields, is_sync = true })
     box.commit()
 
-    --createFunctionsForSpace(space_name, process_name)
+    createFunctionsForSpace(space_name, process_name)
 end
 
 function createFunctionsForSpace(space_name, process_name)
