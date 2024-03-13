@@ -81,6 +81,7 @@ function createNewSpace(url_server, machine_name, process_name)
         { name = 'dt_unix', type = 'integer', is_nullable = false }
     }
     for i = 1, #mapping do
+        log.info(mapping)
         for j, val in pairs(mapping[i]) do
             if tostring(val) == "integer" or tostring(val) == "number" then
                 table.insert(fields, {
