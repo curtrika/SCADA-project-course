@@ -116,7 +116,7 @@ function createFunctionsForSpace(space_name, process_name)
         end
         -- Поиск двух ближайших значений в базе данных по времени для расчета скользящей прямой
         local current_dt_unix = data['dt_unix']
-        local prev_records = box.space[space_name].index.dt_unix_idx:select({ current_dt_unix }, { iterator = 'LE', limit = 30 })
+        local prev_records = box.space[space_name].index.dt_unix_idx:select({ current_dt_unix }, { iterator = 'LE', limit = 60 })
 
         local speed_sum = {}
         local count = {}
@@ -136,7 +136,7 @@ function createFunctionsForSpace(space_name, process_name)
                         count[field] = 0
                     end
                     local distance = current_dt_unix - record.dt_unix
-                    local weight = 1 / (1 + 0.01 * distance)
+                    local weight = 1 / (1 + 0.0001 * distance)
                     speed_sum[field] = speed_sum[field] + weight * (data[field] - record[field])
                     count[field] = count[field] + weight
                 end
