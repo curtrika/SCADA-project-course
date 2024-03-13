@@ -126,6 +126,7 @@ function createFunctionsForSpace(space_name, process_name)
                 table.insert(true_fields, key)
             end
         end
+        log.info(true_fields)
         if #prev_records ~= 0 then
             for _, record in pairs(prev_records) do
                 for _, field in pairs(true_fields) do
