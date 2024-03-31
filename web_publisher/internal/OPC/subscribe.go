@@ -32,7 +32,7 @@ func CloseSubscriptions(ctx context.Context, subArr []*opcua.Subscription) {
 	}
 }
 
-func SubscribeToNodes(ctx context.Context, endPoint string, client *opcua.Client, NeedSubNodeDisplayNameMap map[string]reflect.Type, nodes []models.NodeDef) (<-chan *opcua.PublishNotificationData, []*opcua.Subscription, map[uint32]string, error) {
+func SubscribeToNodes(ctx context.Context, client *opcua.Client, NeedSubNodeDisplayNameMap map[string]reflect.Type, nodes []models.NodeDef) (<-chan *opcua.PublishNotificationData, []*opcua.Subscription, map[uint32]string, error) {
 	var notifyChArray []<-chan *opcua.PublishNotificationData
 	var subscriptionArray []*opcua.Subscription
 	var subMap = make(map[uint32]string)
@@ -76,7 +76,7 @@ func subscribeOnChangesOfNode(ctx context.Context, c *opcua.Client, nodeID *ua.N
 	parseNodeIds = append(parseNodeIds, parseNodeID)
 
 	var miCreateRequests []*ua.MonitoredItemCreateRequest
-	var _ []string
+
 	if event {
 		for _, value := range parseNodeIds {
 			miCreateRequest, _ := eventRequest(value)
