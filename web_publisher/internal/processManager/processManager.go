@@ -108,7 +108,7 @@ func (pm *ProcessManager) processData(ctx context.Context, endpoint string) {
 				logrus.Warnf("Error browsing nodes: %v", err)
 				continue
 			}
-			notifyCh, _, subMap, err := opcClient.SubscribeToNodes(ctx, endpoint, pm.Processes[endpoint].OPCClient, pm.MapTest[endpoint], nodes)
+			notifyCh, _, subMap, err := opcClient.SubscribeToNodes(ctx, pm.Processes[endpoint].OPCClient, pm.MapTest[endpoint], nodes)
 			if err != nil {
 				// Обработка ошибки подписки на узлы
 				logrus.Warnf("Error subscribing to nodes: %v", err)
@@ -129,8 +129,6 @@ func (pm *ProcessManager) processData(ctx context.Context, endpoint string) {
 }
 
 func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua.PublishNotificationData, subMap map[uint32]string) {
-	//timeout := time.After(time.Second * 10)
-	//TODO subList []*opcua.Subscription, think over subscription list to cancel if timeout
 	logrus.Infof("Start monitoring server: %v, machine: %v, process: %v", pm.CurrentConfigs[endpoint].ServerURL, pm.CurrentConfigs[endpoint].MachineName, pm.CurrentConfigs[endpoint].ProcessName)
 	dataMap := make(map[string]interface{})
 	subIdMap := make(map[uint32]bool)
@@ -138,18 +136,6 @@ func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua
 	timeForOutUnix := timeForOut.Unix()
 	currCfg := pm.CurrentConfigs[endpoint]
 	functionName := "space_" + utils.RemoveColonAndDot(currCfg.ServerURL) + "_" + currCfg.MachineName + "_" + currCfg.ProcessName
-	_, _, err := pm.tarantoolApi.Call("/api/spaces/create_space", struct {
-		ServerURL   string `json:"url_server"`
-		MachineName string `json:"machine_name"`
-		ProcessName string `json:"process_name"`
-	}{
-		ServerURL:   utils.RemoveColonAndDot(currCfg.ServerURL),
-		MachineName: currCfg.MachineName,
-		ProcessName: currCfg.ProcessName,
-	})
-	if err != nil {
-		logrus.Warnf("unable to make request to tarantool, err: %v", err)
-	}
 	for {
 		select {
 		case res := <-notifyCh:
@@ -169,9 +155,8 @@ func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua
 					unixTime := currentTime.Unix()
 					requestExtendedStruct := extendDynamicStruct(requestStruct, "dt", dateTimeString, "dt")
 					requestExtendedStruct = extendDynamicStruct(requestExtendedStruct, "unix", unixTime, "dt_unix")
-					// Выводим теги msgpack для всех полей структуры
 					if unixTime-timeForOutUnix == 2 {
-						_, err = pm.tarantoolLeader.Call(functionName+"_import_data", []interface{}{requestExtendedStruct})
+						_, err := pm.tarantoolLeader.Call(functionName+"_import_data", []interface{}{requestExtendedStruct})
 						if err != nil {
 							logrus.Warnf("[%v]error with pavuk, err :%v", functionName+"_import_data", err)
 						}
@@ -179,12 +164,12 @@ func (pm *ProcessManager) monitorChanges(endpoint string, notifyCh <-chan *opcua
 						timeForOutUnix = unixTime
 					}
 					if subIdMap[res.SubscriptionID] == true {
-						_, err = pm.tarantoolLeader.Call(functionName+"_import_data", []interface{}{requestExtendedStruct})
+						_, err := pm.tarantoolLeader.Call(functionName+"_import_data", []interface{}{requestExtendedStruct})
 						if err != nil {
 							logrus.Warnf("[%v]error with pavuk, err :%v", functionName+"_import_data", err)
 						}
-						timeForOutUnix = unixTime
 						subIdMap = make(map[uint32]bool)
+						timeForOutUnix = unixTime
 					}
 					subIdMap[res.SubscriptionID] = true
 				}
